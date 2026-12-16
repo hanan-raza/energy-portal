@@ -4,6 +4,8 @@
 
 ![CI](https://github.com/hanan-raza/energy-portal/actions/workflows/ci.yml/badge.svg)
 
+> **Status: in development.** The frontend scaffold is built: React 19, TypeScript, Vite, React Router, React Query, Recharts and Tailwind CSS, with an app shell and an overview page. The backend-for-frontend, the pages and the live stream follow; the sections below describe the target.
+
 ---
 
 ## Problem
@@ -64,7 +66,17 @@ graph TD
 docker compose up
 ```
 
-Then open `http://localhost:3000`.
+Then open `http://localhost:3000`. (The full stack in compose is planned; today, run the frontend on its own.)
+
+Frontend only (Node 24):
+
+```bash
+cd frontend
+npm ci
+npm run dev    # http://localhost:5173
+```
+
+See [frontend/README.md](frontend/README.md) for the libraries and scripts.
 
 ---
 
@@ -87,8 +99,13 @@ Then open `http://localhost:3000`.
 dotnet test
 
 # Frontend
-cd frontend && npm run type-check
+cd frontend
+npm run type-check   # TypeScript
+npm run lint         # oxlint
+npm run build        # production bundle in dist/
 ```
+
+CI runs the backend build and tests, and a separate frontend job (`npm ci`, type-check, lint, build) on every push.
 
 ---
 
