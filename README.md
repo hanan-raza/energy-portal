@@ -4,7 +4,11 @@
 
 ![CI](https://github.com/hanan-raza/energy-portal/actions/workflows/ci.yml/badge.svg)
 
-> **Status: in development.** The frontend scaffold is built: React 19, TypeScript, Vite, React Router, React Query, Recharts and Tailwind CSS, with an app shell and an overview page. The backend-for-frontend, the pages and the live stream follow; the sections below describe the target.
+> **Status: in development.** Built so far:
+> - **Frontend scaffold:** React 19, TypeScript, Vite, React Router, React Query, Recharts and Tailwind CSS, with an app shell and an overview page.
+> - **Backend-for-frontend:** typed clients for the three services, a `/health` endpoint that checks each of them, and the SignalR hub.
+>
+> The pages and the live stream follow. The sections below describe the target.
 
 ---
 
@@ -66,9 +70,31 @@ graph TD
 docker compose up
 ```
 
-Then open `http://localhost:3000`. (The full stack in compose is planned; today, run the frontend on its own.)
+Then open `http://localhost:3000`. The full stack in compose is planned; for now, run the parts on their own.
 
-Frontend only (Node 24):
+Backend-for-frontend (http://localhost:5267):
+
+```bash
+dotnet run --project src/EnergyPortal.Api
+curl http://localhost:5267/health
+```
+
+The service URLs are in `appsettings.json` under `Services` and point to each service's local `dotnet run` port. In Docker they are overridden by environment variables (`Services__MeterData`, `Services__EdifactParser`, `Services__BillingEngine`). A missing URL stops the start-up.
+
+`/health` lists every backend service with its status and what it answered:
+
+```json
+{
+  "status": "Degraded", "totalDurationMs": 3010.9,
+  "upstreams": [
+    { "name": "energy-billing-engine", "status": "Healthy", "description": "Reachable: HTTP 404 in 25 ms", "durationMs": 26.4 },
+    { "name": "edifact-energy-parser", "status": "Degraded", "description": "A timeout occurred while running check.", "durationMs": 3007.1 },
+    { "name": "meter-data-service", "status": "Degraded", "description": "A timeout occurred while running check.", "durationMs": 3007.3 }
+  ]
+}
+```
+
+Frontend (Node 24). The dev server forwards `/api`, `/health` and `/hubs` (including WebSockets) to the backend-for-frontend:
 
 ```bash
 cd frontend
@@ -105,6 +131,15 @@ npm run lint         # oxlint
 npm run build        # production bundle in dist/
 ```
 
+Backend tests (no services or Docker needed):
+- **Health check per service:** any answer below 500 (including 404 on the root path) is healthy. 500/503 and "connection refused" give the failure status, with the reason in the description. The ping goes to the service's configured base address.
+- **`/health` through the real API (`WebApplicationFactory`, the three services replaced by stub HTTP handlers):**
+  - All up gives `Healthy` with one entry per service.
+  - One service down gives `Degraded`, still HTTP 200, and names the service that failed.
+  - A 500 from a service counts as down.
+  - Each service is called at its own configured URL.
+- **SignalR:** the live meter hub accepts SignalR negotiation.
+
 CI runs the backend build and tests, and a separate frontend job (`npm ci`, type-check, lint, build) on every push.
 
 ---
@@ -117,6 +152,7 @@ See `docs/adr/` for Architecture Decision Records.
 
 ## Roadmap / Next Steps
 
+- A dedicated `/health` endpoint in each backend service, so the portal checks readiness (database reachable) instead of "the process answers HTTP"
 - Accessibility audit (WCAG 2.1 AA)
 - Dark mode
 - Export consumption data as CSV
