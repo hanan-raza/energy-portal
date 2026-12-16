@@ -1,6 +1,8 @@
-@EnergyPortal.Api_HostAddress = http://localhost:5267
+@portal = http://localhost:5267
 
-GET {{EnergyPortal.Api_HostAddress}}/weatherforecast/
+### Status of the portal and of each backend service (200 with "Degraded" when one is down)
+GET {{portal}}/health
 Accept: application/json
 
-###
+### SignalR negotiation for the live meter hub
+POST {{portal}}/hubs/live-meter/negotiate?negotiateVersion=1

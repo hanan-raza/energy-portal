@@ -1,23 +1,27 @@
+using EnergyPortal.Api.Health;
+using EnergyPortal.Api.Live;
+using EnergyPortal.Api.Upstreams;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-
+builder.Services.AddUpstreamClients(builder.Configuration);
+builder.Services.AddUpstreamHealthChecks();
+builder.Services.AddSignalR();
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
 app.MapControllers();
+app.MapUpstreamHealth();
+app.MapHub<LiveMeterHub>(LiveMeterHub.Path);
 
 app.Run();
+
+/// <summary>Entry point; public so the tests can host the API with WebApplicationFactory.</summary>
+public partial class Program;
