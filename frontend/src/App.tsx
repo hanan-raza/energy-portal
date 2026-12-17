@@ -1,9 +1,14 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.tsx'
+import { LoadingState } from './components/QueryStates.tsx'
 import CustomerDetailPage from './pages/CustomerDetailPage.tsx'
 import CustomersPage from './pages/CustomersPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import OverviewPage from './pages/OverviewPage.tsx'
+
+// Recharts is most of the bundle; pages without charts should not wait for it.
+const ConsumptionChartPage = lazy(() => import('./pages/ConsumptionChartPage.tsx'))
 
 export default function App() {
   return (
@@ -12,6 +17,14 @@ export default function App() {
         <Route index element={<OverviewPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
+        <Route
+          path="market-locations/:maLoId/consumption"
+          element={
+            <Suspense fallback={<LoadingState label="Loading chart…" />}>
+              <ConsumptionChartPage />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

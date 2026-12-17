@@ -7,3 +7,10 @@ const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sho
 export function formatDay(isoDay: string): string {
   return dayFormat.format(new Date(`${isoDay}T00:00:00Z`))
 }
+
+const kwhFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** 1234.567 → "1,234.6 kWh". One decimal is what a customer reads; the API keeps the exact value. */
+export function formatKwh(kwh: number): string {
+  return `${kwhFormat.format(kwh)} kWh`
+}

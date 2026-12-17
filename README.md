@@ -8,6 +8,7 @@
 > - **Frontend scaffold:** React 19, TypeScript, Vite, React Router, React Query, Recharts and Tailwind CSS, with an app shell and an overview page.
 > - **Backend-for-frontend:** typed clients for the three services, a `/health` endpoint that checks each of them, and the SignalR hub.
 > - **Customers:** a customer table and a page per customer with its contracts, read from energy-billing-engine through the BFF (`/bff/customers`, `/bff/customers/{id}/contracts`).
+> - **Consumption charts:** per market location, a bar chart of daily energy for a month and a line chart of monthly totals for a year, with a summary card. Read from meter-data-service through the BFF (`/bff/market-locations/{malo}/consumption`).
 >
 > The other pages and the live stream follow. The sections below describe the target.
 
@@ -101,9 +102,21 @@ BFF endpoints for the pages:
 |--------|------|--------------|
 | `GET` | `/bff/customers` | Customer table: name, customer number, market locations (MaLo-IDs), active and total contracts |
 | `GET` | `/bff/customers/{id}/contracts` | One customer and its contracts (start and end of supply, today's tariff and type, active), from two billing calls made in parallel. 404 if the customer is unknown |
+| `GET` | `/bff/market-locations/{malo}/consumption?granularity=daily&from=&to=` | Energy per German calendar day (`daily`) or month (`monthly`) for up to 366 days, the total, and how complete and how measured the data is. 404 if meter-data-service doesn't know the market location |
 | `GET` | `/health` | Status of each backend service |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
+
+The BFF checks request input itself (MaLo-ID check digit, granularity, date order, period length) and answers **400** without calling the service. A typo is the browser's mistake, so it shouldn't come back as a 502.
+
+Each chart point carries the **German calendar day** its bucket starts on (`"2031-03-30"`), worked out in the BFF from the service's `+01:00`/`+02:00` timestamps. The browser only ever sees calendar days and needs no time-zone rules.
+
+```bash
+curl "http://localhost:5267/bff/market-locations/51238696781/consumption?granularity=monthly&from=2026-01-01&to=2026-12-31"
+# {"marketLocationId":"51238696781","direction":"Consumption","granularity":"monthly","from":"2026-01-01","to":"2026-12-31",
+#  "totalKwh":...,"completenessPercent":...,"measuredPercent":...,
+#  "points":[{"day":"2026-01-01","energyKwh":...,"completenessPercent":100}, ..., {"day":"2026-12-01",...,"completenessPercent":51.61}]}
+```
 
 Frontend (Node 24). The dev server forwards `/bff`, `/health` and `/hubs` (including WebSockets) to the backend-for-frontend:
 
@@ -124,6 +137,9 @@ See [frontend/README.md](frontend/README.md) for the libraries and scripts.
 | Verbrauchsübersicht | Consumption overview | Dashboard showing energy use over time |
 | Lastgangkurve | Load profile chart | Time-series visualization of 15-min interval values |
 | Jahresübersicht | Annual overview | Monthly breakdown of consumption for a full year |
+| Marktlokation (MaLo) | Market location | The point energy is billed for; its 11-digit ID ends in a check digit |
+| Einspeisung | Feed-in | Energy a generation location (e.g. a PV plant) delivers to the grid; charted as "Feed-in" |
+| Ersatzwert | Substitute value | A value filled in for a missing or rejected reading; the summary card shows how much of the period was measured |
 | CO₂-Emissionsfaktor | CO₂ emission factor | kgCO₂/kWh figure for the grid mix in a given period |
 | Prognose | Forecast | Predicted future consumption based on historical patterns |
 
@@ -157,12 +173,30 @@ Backend tests (no services or Docker needed):
   - The detail combines customer and contracts, and leaves out VAT and technical keys the page doesn't show.
   - An unknown customer gives 404.
   - A billing engine that is down gives 502 `application/problem+json` naming the service, on both endpoints.
+- **Consumption endpoint:**
+  - Daily and monthly ask meter-data-service for `Day` and `Month` buckets with the same days.
+  - Each bucket becomes a point on its German calendar day, including the 23-hour spring-forward day, with the total, completeness and measured share.
+  - A wrong check digit, an unknown granularity, reversed dates, a missing date or 367 days give 400 naming the field, and meter-data-service is not called. A leap year (366 days) is allowed.
+  - An unknown market location gives 404, and a service that is down gives 502.
+  - The MaLo-ID check digit is tested on valid and invalid IDs.
+  - Bucket starts in `+01:00`, `+02:00` and UTC map to the right German day.
+  - Per-point completeness: 92 values fill the 23-hour day and 100 the 25-hour day, 96 on the 25-hour day is 96 %, and half of December is 50 %.
 
 Frontend tests (`fetch` stubbed, real router and React Query):
 - **Customer table:** shows a loading state, then rows with the link, market locations and "2 of 3" active contracts.
 - **Customer table, failure:** a 502 shows "A backend service is unavailable" with the cause, and "Try again" loads the data. An empty list says so.
 - **Contract page:** start and end dates as "1 Apr 2031", "Open-ended", tariff type and status. A 404 shows "Customer not found" instead of an error, and a 500 without a body is still an error.
-- **Dates:** the API's calendar days print the same in every browser time zone.
+- **Consumption page:**
+  - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
+  - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
+  - "Previous month" asks for the right days (28 in February).
+  - A generation location is labelled "Feed-in".
+  - An empty month says so instead of drawing an empty chart.
+  - 404 shows "Market location not found", and 502 shows the cause with "Try again".
+- **Dates and periods:**
+  - The API's calendar days print the same in every browser time zone.
+  - Month ranges are right in leap years, and month shifts cross year ends.
+  - The current month follows the German clock: 23:30 UTC on 31 March is April.
 
 CI runs the backend build and tests, and a separate frontend job (`npm ci`, type-check, lint, test, build) on every push.
 

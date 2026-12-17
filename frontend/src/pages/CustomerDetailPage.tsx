@@ -59,7 +59,15 @@ function ContractTable({ contracts }: { contracts: ContractRow[] }) {
           {contracts.map((contract) => (
             <tr key={contract.contractNumber}>
               <td className="px-4 py-3 font-medium">{contract.contractNumber}</td>
-              <td className="px-4 py-3 font-mono text-xs">{contract.marketLocationId}</td>
+              <td className="px-4 py-3 font-mono text-xs">
+                <Link
+                  to={`/market-locations/${contract.marketLocationId}/consumption`}
+                  className="text-teal-700 hover:underline"
+                  title="Show consumption"
+                >
+                  {contract.marketLocationId}
+                </Link>
+              </td>
               <td className="px-4 py-3 tabular-nums">{formatDay(contract.startDate)}</td>
               <td className="px-4 py-3 tabular-nums">
                 {contract.endDate ? formatDay(contract.endDate) : <span className="text-slate-400">Open-ended</span>}

@@ -18,11 +18,11 @@ export function renderPage(page: ReactElement, { path = '/', url = path }: { pat
   )
 }
 
-/** Replaces fetch with answers by URL path; returns the mock to inspect calls. */
+/** Replaces fetch with answers by URL path (the query string is ignored); returns the mock to inspect calls. */
 export function stubFetch(routes: Record<string, { status?: number; body?: unknown }>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-    const path = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
-    const route = routes[path]
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const route = routes[new URL(url, 'http://localhost').pathname]
     if (!route) {
       return new Response(null, { status: 404 })
     }

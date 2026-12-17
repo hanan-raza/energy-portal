@@ -22,6 +22,10 @@ Layout:
 - `src/pages`: one component per route, with its tests next to it.
 - `src/features/<area>/api.ts`: types and React Query hooks per area.
 - `src/components`: the shared layout and the loading and error states.
-- `src/lib`: the fetch helper (`ApiError` carries the problem details), date formatting and the query client.
+- `src/lib`: the fetch helper (`ApiError` carries the problem details), date, energy and period helpers (months in German time), and the query client.
+
+The chart page is loaded with `React.lazy`: Recharts is the largest library, so pages without charts load without it.
+
+Charts have one series in one colour, `#0d9488` (teal-600), which passes the contrast and lightness checks on the white card. Hollow bars and points mark days or months with missing values. Each chart has a "Show values as a table" view for screen readers and for exact numbers.
 
 The dev server forwards `/bff`, `/health` and `/hubs` to the backend-for-frontend on port 5267.
