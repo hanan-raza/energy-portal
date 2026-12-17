@@ -1,7 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
 // Pages are added to this list as they are built, so the navigation never links to an empty route.
-const navigation = [{ to: '/', label: 'Overview' }]
+const navigation = [
+  { to: '/', label: 'Overview', end: true },
+  { to: '/customers', label: 'Customers', end: false },
+]
 
 export default function Layout() {
   return (
@@ -17,7 +20,8 @@ export default function Layout() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end
+                // "Customers" stays highlighted on a customer's detail page; "Overview" only on "/".
+                end={item.end}
                 className={({ isActive }) =>
                   `rounded-md px-3 py-2 text-sm font-medium ${
                     isActive ? 'bg-teal-50 text-teal-800' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'

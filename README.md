@@ -7,8 +7,9 @@
 > **Status: in development.** Built so far:
 > - **Frontend scaffold:** React 19, TypeScript, Vite, React Router, React Query, Recharts and Tailwind CSS, with an app shell and an overview page.
 > - **Backend-for-frontend:** typed clients for the three services, a `/health` endpoint that checks each of them, and the SignalR hub.
+> - **Customers:** a customer table and a page per customer with its contracts, read from energy-billing-engine through the BFF (`/bff/customers`, `/bff/customers/{id}/contracts`).
 >
-> The pages and the live stream follow. The sections below describe the target.
+> The other pages and the live stream follow. The sections below describe the target.
 
 ---
 
@@ -94,7 +95,17 @@ The service URLs are in `appsettings.json` under `Services` and point to each se
 }
 ```
 
-Frontend (Node 24). The dev server forwards `/api`, `/health` and `/hubs` (including WebSockets) to the backend-for-frontend:
+BFF endpoints for the pages:
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| `GET` | `/bff/customers` | Customer table: name, customer number, market locations (MaLo-IDs), active and total contracts |
+| `GET` | `/bff/customers/{id}/contracts` | One customer and its contracts (start and end of supply, today's tariff and type, active), from two billing calls made in parallel. 404 if the customer is unknown |
+| `GET` | `/health` | Status of each backend service |
+
+If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
+
+Frontend (Node 24). The dev server forwards `/bff`, `/health` and `/hubs` (including WebSockets) to the backend-for-frontend:
 
 ```bash
 cd frontend
@@ -128,6 +139,7 @@ dotnet test
 cd frontend
 npm run type-check   # TypeScript
 npm run lint         # oxlint
+npm test             # Vitest + Testing Library
 npm run build        # production bundle in dist/
 ```
 
@@ -139,8 +151,20 @@ Backend tests (no services or Docker needed):
   - A 500 from a service counts as down.
   - Each service is called at its own configured URL.
 - **SignalR:** the live meter hub accepts SignalR negotiation.
+- **Billing client:** reads the billing engine's JSON, including dates and an open end. An unknown customer is `null`, not an error. A 404 on the list, a 500, an unreachable service, or a body of the wrong shape all become an `UpstreamException`.
+- **Customer endpoints:**
+  - The list passes the rows through.
+  - The detail combines customer and contracts, and leaves out VAT and technical keys the page doesn't show.
+  - An unknown customer gives 404.
+  - A billing engine that is down gives 502 `application/problem+json` naming the service, on both endpoints.
 
-CI runs the backend build and tests, and a separate frontend job (`npm ci`, type-check, lint, build) on every push.
+Frontend tests (`fetch` stubbed, real router and React Query):
+- **Customer table:** shows a loading state, then rows with the link, market locations and "2 of 3" active contracts.
+- **Customer table, failure:** a 502 shows "A backend service is unavailable" with the cause, and "Try again" loads the data. An empty list says so.
+- **Contract page:** start and end dates as "1 Apr 2031", "Open-ended", tariff type and status. A 404 shows "Customer not found" instead of an error, and a 500 without a body is still an error.
+- **Dates:** the API's calendar days print the same in every browser time zone.
+
+CI runs the backend build and tests, and a separate frontend job (`npm ci`, type-check, lint, test, build) on every push.
 
 ---
 
