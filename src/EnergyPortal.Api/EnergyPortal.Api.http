@@ -6,3 +6,15 @@ Accept: application/json
 
 ### SignalR negotiation for the live meter hub
 POST {{portal}}/hubs/live-meter/negotiate?negotiateVersion=1
+
+### Daily consumption of a market location for one month (from meter-data-service)
+GET {{portal}}/bff/market-locations/51238696781/consumption?granularity=daily&from=2026-03-01&to=2026-03-31
+Accept: application/json
+
+### Monthly totals for a year
+GET {{portal}}/bff/market-locations/51238696781/consumption?granularity=monthly&from=2026-01-01&to=2026-12-31
+Accept: application/json
+
+### 400: wrong MaLo-ID check digit (meter-data-service is not called)
+GET {{portal}}/bff/market-locations/51238696782/consumption?granularity=daily&from=2026-03-01&to=2026-03-31
+Accept: application/json
