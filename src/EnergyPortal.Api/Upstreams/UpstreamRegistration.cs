@@ -15,10 +15,21 @@ public static class UpstreamRegistration
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        services.AddHttpClient<MeterDataClient>((sp, http) => http.BaseAddress = Urls(sp).MeterData);
-        services.AddHttpClient<EdifactParserClient>((sp, http) => http.BaseAddress = Urls(sp).EdifactParser);
-        services.AddHttpClient<BillingEngineClient>((sp, http) => http.BaseAddress = Urls(sp).BillingEngine);
+        services.AddHttpClient<MeterDataClient>((sp, http) => Configure(http, Urls(sp).MeterData));
+        services.AddHttpClient<EdifactParserClient>((sp, http) => Configure(http, Urls(sp).EdifactParser));
+        services.AddHttpClient<BillingEngineClient>((sp, http) => Configure(http, Urls(sp).BillingEngine));
+
+        services.AddProblemDetails();
+        services.AddExceptionHandler<UpstreamExceptionHandler>();
         return services;
+    }
+
+    private static void Configure(HttpClient http, Uri? baseAddress)
+    {
+        http.BaseAddress = baseAddress;
+
+        // The default of 100 s would leave a page spinning long after the user gave up; 10 s fails visibly instead.
+        http.Timeout = TimeSpan.FromSeconds(10);
     }
 
     private static ServiceUrls Urls(IServiceProvider services) => services.GetRequiredService<IOptions<ServiceUrls>>().Value;

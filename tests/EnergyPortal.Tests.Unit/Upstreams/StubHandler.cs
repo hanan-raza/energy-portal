@@ -1,19 +1,35 @@
 using System.Net;
+using System.Net.Http.Json;
 
 namespace EnergyPortal.Tests.Unit.Upstreams;
 
-/// <summary>Answers every request with a fixed status code, or fails like a service that is not running.</summary>
+/// <summary>A fake backend service: answers from a function of the request, or fails like a service that is not running.</summary>
 internal sealed class StubHandler : HttpMessageHandler
 {
-    private readonly HttpStatusCode? _status;
+    private readonly Func<HttpRequestMessage, HttpResponseMessage>? _answer;
 
-    private StubHandler(HttpStatusCode? status) => _status = status;
+    private StubHandler(Func<HttpRequestMessage, HttpResponseMessage>? answer) => _answer = answer;
 
     public int Requests { get; private set; }
 
     public Uri? LastRequestUri { get; private set; }
 
-    public static StubHandler Answering(HttpStatusCode status) => new(status);
+    /// <summary>Every request gets the same status code and no body.</summary>
+    public static StubHandler Answering(HttpStatusCode status) => new(_ => new HttpResponseMessage(status));
+
+    /// <summary>Answers by path (e.g. <c>/api/billing/customers</c>) with a JSON body; unknown paths get 404.</summary>
+    public static StubHandler Json(params (string Path, object Body)[] routes) => new(request =>
+    {
+        foreach (var (path, body) in routes)
+        {
+            if (request.RequestUri!.AbsolutePath == path)
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+            }
+        }
+
+        return new HttpResponseMessage(HttpStatusCode.NotFound);
+    });
 
     /// <summary>Throws what <see cref="HttpClient"/> throws when nothing listens on the port.</summary>
     public static StubHandler Down() => new(null);
@@ -22,8 +38,8 @@ internal sealed class StubHandler : HttpMessageHandler
     {
         Requests++;
         LastRequestUri = request.RequestUri;
-        return _status is { } status
-            ? Task.FromResult(new HttpResponseMessage(status))
-            : throw new HttpRequestException("No connection could be made because the target machine actively refused it.");
+        return _answer is null
+            ? throw new HttpRequestException("No connection could be made because the target machine actively refused it.")
+            : Task.FromResult(_answer(request));
     }
 }
