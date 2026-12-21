@@ -33,3 +33,18 @@ Accept: application/json
 
 ### The invoice as a PDF download
 GET {{portal}}/bff/invoices/00000000-0000-0000-0000-000000000000/pdf
+
+### Upload an EDIFACT file to the inbox (201; "state" is Processed or Rejected)
+# @name upload
+POST {{portal}}/bff/messages
+Content-Type: text/plain
+
+< ../../../edifact-energy-parser/docs/samples/mscons_example.edi
+
+### The message inbox, newest first
+GET {{portal}}/bff/messages?take=20
+Accept: application/json
+
+### One message: state, history, raw text and segment-by-segment explanation
+GET {{portal}}/bff/messages/{{upload.response.body.$.id}}
+Accept: application/json

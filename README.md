@@ -11,6 +11,7 @@
 > - **Consumption charts:** per market location, a bar chart of daily energy for a month and a line chart of monthly totals for a year, with a summary card. Read from meter-data-service through the BFF (`/bff/market-locations/{malo}/consumption`).
 > - **Load profile heat-map:** every 15-minute value of a month as a days × hours grid, coloured on a diverging scale around the month's median hour, with a tooltip per hour (`/bff/market-locations/{malo}/load-profile`).
 > - **Invoices:** a customer's invoices and credit notes, and an invoice page with its lines, a PDF download and the "explain my bill" calculation tree as a collapsible recursive component. Read from energy-billing-engine through the BFF (`/bff/customers/{id}/invoices`, `/bff/invoices/{id}`, `/explain`, `/pdf`).
+> - **EDIFACT inbox:** received MSCONS/UTILMD messages with type, sender and state, a message page with the raw segments next to their plain-language explanation, and an upload. Through the BFF from edifact-energy-parser (`/bff/messages`).
 >
 > The other pages and the live stream follow. The sections below describe the target.
 
@@ -110,6 +111,9 @@ BFF endpoints for the pages:
 | `GET` | `/bff/invoices/{id}` | One invoice with net, VAT and gross totals and its lines (quantity, unit, unit price, amount) |
 | `GET` | `/bff/invoices/{id}/explain` | The "explain my bill" tree: each amount with its formula and the values it came from, down to prices, days and readings. **409** if the invoice was created before trees were recorded |
 | `GET` | `/bff/invoices/{id}/pdf` | The invoice PDF as a download (`R-….pdf`). **409** if the invoice cannot be printed yet |
+| `GET` | `/bff/messages?take=100` | The EDIFACT inbox, newest first: arrival time (UTC), state, message types, sender and control reference (read from UNB/UNH, so a rejected UTILMD still shows as UTILMD), number of errors |
+| `GET` | `/bff/messages/{id}` | One message from three parser calls: state, history and rejection reasons, the raw text, and its segment-by-segment explanation. Text that is not EDIFACT comes back with `segments: null` and the reason in `explanationError`, not as an error |
+| `POST` | `/bff/messages` | Upload an EDIFACT file (`text/plain`, max 10 MB). The bytes and charset go to the parser unchanged, so an ISO 8859-1 UNOC file is decoded correctly. **201** with the new ID and state; a rejected message is a result (`state: Rejected` with `errors`), not an error. 400 for an empty or undecodable file |
 | `GET` | `/health` | Status of each backend service |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
@@ -200,6 +204,11 @@ Backend tests (no services or Docker needed):
   - The calculation tree is passed on node by node, formulas and nested inputs included.
   - The PDF keeps its content type and file name.
   - The billing engine's 409 ("No calculation recorded", "not complete") is passed on as 409 with its title and detail, so the page can explain it; any other error is a 502. Unknown invoice or customer gives 404.
+
+- **Message endpoints:**
+  - The inbox passes `take` on; 0 or 501 is a 400 without a parser call.
+  - The detail sends the stored text to the explainer and takes the message type from the explained UNH. Text the explainer cannot split gives `segments: null` with the reason; a failing explainer gives 502.
+  - An upload reaches the parser byte for byte, with its charset (a Latin-1 "ß" stays one byte). The parser's 200 and 422 both become 201 with the state; its 400 stays a 400 with the parser's detail. An empty body is a 400 without a parser call, JSON a 415.
 
 Frontend tests (`fetch` stubbed, real router and React Query):
 - **Customer table:** shows a loading state, then rows with the link, market locations and "2 of 3" active contracts.

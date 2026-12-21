@@ -52,21 +52,51 @@ public abstract class UpstreamClient(HttpClient http, string service)
                 content.Headers.ContentDisposition?.FileNameStar ?? content.Headers.ContentDisposition?.FileName?.Trim('"')),
             cancellationToken);
 
+    /// <summary>GETs a text resource that may not exist: 404 gives <c>null</c>, other failures an <see cref="UpstreamException"/>.</summary>
+    protected Task<string?> FindTextAsync(string path, CancellationToken cancellationToken) =>
+        SendAsync<string>(path, notFoundIsNull: true, async (content, ct) => await content.ReadAsStringAsync(ct), cancellationToken);
+
+    /// <summary>
+    /// POSTs a body and reads the JSON answer together with its status code. <paramref name="answers"/> lists the
+    /// non-success codes that are answers rather than failures, e.g. 422 for a message the service rejected.
+    /// </summary>
+    protected async Task<UpstreamAnswer<T>> PostAsync<T>(
+        string path, HttpContent body, IReadOnlySet<HttpStatusCode> answers, CancellationToken cancellationToken)
+    {
+        var answer = await SendAsync(HttpMethod.Post, path, body, notFoundIsNull: false, answers,
+            async (response, ct) => new UpstreamAnswer<T>(
+                (int)response.StatusCode,
+                await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new JsonException("Empty body.")),
+            cancellationToken);
+        return answer!;
+    }
+
     private Task<T?> SendAsync<T>(string path, bool notFoundIsNull, CancellationToken cancellationToken) =>
         SendAsync(path, notFoundIsNull, (content, ct) => content.ReadFromJsonAsync<T>(ct), cancellationToken);
 
+    private Task<T?> SendAsync<T>(
+        string path, bool notFoundIsNull, Func<HttpContent, CancellationToken, Task<T?>> read, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Get, path, null, notFoundIsNull, answers: null, (response, ct) => read(response.Content, ct), cancellationToken);
+
     private async Task<T?> SendAsync<T>(
-        string path, bool notFoundIsNull, Func<HttpContent, CancellationToken, Task<T?>> read, CancellationToken cancellationToken)
+        HttpMethod method,
+        string path,
+        HttpContent? body,
+        bool notFoundIsNull,
+        IReadOnlySet<HttpStatusCode>? answers,
+        Func<HttpResponseMessage, CancellationToken, Task<T?>> read,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await Http.GetAsync(new Uri(path, UriKind.Relative), cancellationToken);
+            using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative)) { Content = body };
+            using var response = await Http.SendAsync(request, cancellationToken);
             if (notFoundIsNull && response.StatusCode == HttpStatusCode.NotFound)
             {
                 return default;
             }
 
-            if (!response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode && answers?.Contains(response.StatusCode) != true)
             {
                 var problem = await ReadProblemAsync(response.Content, cancellationToken);
                 throw new UpstreamException(Service, $"{Service} answered {(int)response.StatusCode} for {path}.")
@@ -77,7 +107,7 @@ public abstract class UpstreamClient(HttpClient http, string service)
                 };
             }
 
-            return await read(response.Content, cancellationToken);
+            return await read(response, cancellationToken);
         }
         catch (HttpRequestException ex)
         {
@@ -116,3 +146,6 @@ internal sealed record UpstreamProblem(string? Title, string? Detail);
 
 /// <summary>The answer of one ping: HTTP status code and round-trip time.</summary>
 public sealed record UpstreamPing(int StatusCode, TimeSpan Duration);
+
+/// <summary>A service's JSON answer with its status code, for calls where more than one code is a valid answer.</summary>
+public sealed record UpstreamAnswer<T>(int StatusCode, T Value);
