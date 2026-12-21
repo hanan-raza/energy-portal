@@ -39,9 +39,24 @@ public abstract class UpstreamClient(HttpClient http, string service)
 
     /// <summary>GETs a resource that may not exist: 404 gives <c>null</c>, other failures an <see cref="UpstreamException"/>.</summary>
     protected Task<T?> FindJsonAsync<T>(string path, CancellationToken cancellationToken) =>
-        SendAsync<T>(path, notFoundIsNull: true, cancellationToken);
+        SendAsync(path, notFoundIsNull: true, (content, ct) => content.ReadFromJsonAsync<T>(ct), cancellationToken);
 
-    private async Task<T?> SendAsync<T>(string path, bool notFoundIsNull, CancellationToken cancellationToken)
+    /// <summary>GETs a file (e.g. a PDF) that may not exist: 404 gives <c>null</c>, other failures an <see cref="UpstreamException"/>.</summary>
+    protected Task<UpstreamFile?> FindFileAsync(string path, CancellationToken cancellationToken) =>
+        SendAsync<UpstreamFile>(
+            path,
+            notFoundIsNull: true,
+            async (content, ct) => new UpstreamFile(
+                await content.ReadAsByteArrayAsync(ct),
+                content.Headers.ContentType?.MediaType ?? "application/octet-stream",
+                content.Headers.ContentDisposition?.FileNameStar ?? content.Headers.ContentDisposition?.FileName?.Trim('"')),
+            cancellationToken);
+
+    private Task<T?> SendAsync<T>(string path, bool notFoundIsNull, CancellationToken cancellationToken) =>
+        SendAsync(path, notFoundIsNull, (content, ct) => content.ReadFromJsonAsync<T>(ct), cancellationToken);
+
+    private async Task<T?> SendAsync<T>(
+        string path, bool notFoundIsNull, Func<HttpContent, CancellationToken, Task<T?>> read, CancellationToken cancellationToken)
     {
         try
         {
@@ -53,10 +68,16 @@ public abstract class UpstreamClient(HttpClient http, string service)
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new UpstreamException(Service, $"{Service} answered {(int)response.StatusCode} for {path}.");
+                var problem = await ReadProblemAsync(response.Content, cancellationToken);
+                throw new UpstreamException(Service, $"{Service} answered {(int)response.StatusCode} for {path}.")
+                {
+                    UpstreamStatus = (int)response.StatusCode,
+                    UpstreamTitle = problem?.Title,
+                    UpstreamDetail = problem?.Detail,
+                };
             }
 
-            return await response.Content.ReadFromJsonAsync<T>(cancellationToken);
+            return await read(response.Content, cancellationToken);
         }
         catch (HttpRequestException ex)
         {
@@ -72,7 +93,26 @@ public abstract class UpstreamClient(HttpClient http, string service)
             throw new UpstreamException(Service, $"{Service} did not answer in time.", ex);
         }
     }
+
+    // An error body is a bonus, not a requirement: a proxy or a crash may send HTML or nothing at all.
+    private static async Task<UpstreamProblem?> ReadProblemAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await content.ReadFromJsonAsync<UpstreamProblem>(cancellationToken);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            return null;
+        }
+    }
 }
+
+/// <summary>A file a service sent: its bytes, media type and suggested file name.</summary>
+public sealed record UpstreamFile(byte[] Content, string ContentType, string? FileName);
+
+/// <summary>The two fields of RFC 9457 problem details the portal passes on.</summary>
+internal sealed record UpstreamProblem(string? Title, string? Detail);
 
 /// <summary>The answer of one ping: HTTP status code and round-trip time.</summary>
 public sealed record UpstreamPing(int StatusCode, TimeSpan Duration);

@@ -31,6 +31,9 @@ internal sealed class StubHandler : HttpMessageHandler
         return new HttpResponseMessage(HttpStatusCode.NotFound);
     });
 
+    /// <summary>Answers each request with whatever <paramref name="answer"/> builds, e.g. an error body or a file.</summary>
+    public static StubHandler Responding(Func<HttpRequestMessage, HttpResponseMessage> answer) => new(answer);
+
     /// <summary>Throws what <see cref="HttpClient"/> throws when nothing listens on the port.</summary>
     public static StubHandler Down() => new(null);
 

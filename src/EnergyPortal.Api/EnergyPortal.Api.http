@@ -22,3 +22,14 @@ Accept: application/json
 ### Load profile: every 15-minute value of a month, on German day and clock time (heat-map)
 GET {{portal}}/bff/market-locations/51238696781/load-profile?from=2026-10-01&to=2026-10-31
 Accept: application/json
+
+### A customer's invoices and credit notes (replace the key with one from /bff/customers)
+GET {{portal}}/bff/customers/00000000-0000-0000-0000-000000000000/invoices
+Accept: application/json
+
+### "Explain my bill": the calculation tree of an invoice
+GET {{portal}}/bff/invoices/00000000-0000-0000-0000-000000000000/explain
+Accept: application/json
+
+### The invoice as a PDF download
+GET {{portal}}/bff/invoices/00000000-0000-0000-0000-000000000000/pdf
