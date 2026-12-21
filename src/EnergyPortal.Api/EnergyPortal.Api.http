@@ -18,3 +18,7 @@ Accept: application/json
 ### 400: wrong MaLo-ID check digit (meter-data-service is not called)
 GET {{portal}}/bff/market-locations/51238696782/consumption?granularity=daily&from=2026-03-01&to=2026-03-31
 Accept: application/json
+
+### Load profile: every 15-minute value of a month, on German day and clock time (heat-map)
+GET {{portal}}/bff/market-locations/51238696781/load-profile?from=2026-10-01&to=2026-10-31
+Accept: application/json

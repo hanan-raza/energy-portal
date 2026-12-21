@@ -81,6 +81,8 @@ public static class GermanCalendar
     /// The German calendar day of an instant. The browser only ever sees these days, so it needs no time-zone rules:
     /// a day that starts at 00:00+01:00 is still that day when the server or the viewer is in another zone.
     /// </summary>
-    public static DateOnly DayOf(DateTimeOffset instant) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Berlin).DateTime);
+    public static DateOnly DayOf(DateTimeOffset instant) => DateOnly.FromDateTime(ToGermanTime(instant).DateTime);
+
+    /// <summary>The instant on the German clock, with the offset in effect then (+01:00 or +02:00).</summary>
+    public static DateTimeOffset ToGermanTime(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, Berlin);
 }

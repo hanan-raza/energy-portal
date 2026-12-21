@@ -34,24 +34,12 @@ public sealed class ConsumptionController(MeterDataClient meterData) : Controlle
         [FromQuery] string granularity = ConsumptionGranularity.Daily,
         CancellationToken cancellationToken = default)
     {
-        if (!MarketLocationIds.IsValid(maLoId))
-        {
-            ModelState.AddModelError(nameof(maLoId), $"'{maLoId}' is not a valid MaLo-ID (11 digits with check digit).");
-        }
+        MeterDataRequest.Validate(ModelState, maLoId, from, to, MaxDays);
 
         var bucket = ConsumptionGranularity.ToMeterDataBucket(granularity);
         if (bucket is null)
         {
             ModelState.AddModelError(nameof(granularity), $"'{granularity}' is not a granularity; use '{ConsumptionGranularity.Daily}' or '{ConsumptionGranularity.Monthly}'.");
-        }
-
-        if (to < from)
-        {
-            ModelState.AddModelError(nameof(to), $"'to' ({to:yyyy-MM-dd}) is before 'from' ({from:yyyy-MM-dd}).");
-        }
-        else if (to.DayNumber - from.DayNumber + 1 > MaxDays)
-        {
-            ModelState.AddModelError(nameof(to), $"At most {MaxDays} days can be charted at once.");
         }
 
         if (!ModelState.IsValid)
