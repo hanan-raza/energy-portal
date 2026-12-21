@@ -5,6 +5,7 @@ const navigation = [
   { to: '/', label: 'Overview', end: true },
   { to: '/customers', label: 'Customers', end: false },
   { to: '/messages', label: 'Messages', end: false },
+  { to: '/live', label: 'Live meter', end: false },
 ]
 
 export default function Layout() {

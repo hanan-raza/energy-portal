@@ -7,6 +7,7 @@ React 19 + TypeScript single-page app, built with Vite. See the [repository READ
 | `react-router-dom` | Pages and navigation |
 | `@tanstack/react-query` | Fetching and caching data from the portal API |
 | `recharts` | Consumption charts and the forecast band |
+| `@microsoft/signalr` | The live meter stream |
 | `tailwindcss` (v4, Vite plugin) | Styling |
 
 ```bash
@@ -20,11 +21,11 @@ npm run build       # type-check, then a production bundle in dist/
 
 Layout:
 - `src/pages`: one component per route, with its tests next to it.
-- `src/features/<area>/api.ts`: types and React Query hooks per area.
+- `src/features/<area>/api.ts`: types and React Query hooks per area. The live meter uses `src/features/live` (connection, `useLiveMeter` hook, readings window) instead of React Query.
 - `src/components`: the shared layout and the loading and error states.
 - `src/lib`: the fetch helper (`ApiError` carries the problem details), date, energy and period helpers (months in German time), and the query client.
 
-The chart page is loaded with `React.lazy`: Recharts is the largest library, so pages without charts load without it.
+The chart pages (consumption, live meter) are loaded with `React.lazy`: Recharts is the largest library, so pages without charts load without it.
 
 Charts have one series in one colour, `#0d9488` (teal-600), which passes the contrast and lightness checks on the white card. Hollow bars and points mark days or months with missing values. Each chart has a "Show values as a table" view for screen readers and for exact numbers.
 
@@ -35,3 +36,5 @@ The load-profile heat-map is a plain HTML table, not a chart library, so every c
 The invoice page renders the billing engine's "explain my bill" tree with a recursive `CalculationTree` component. Each step is a disclosure button (`aria-expanded`) over its inputs. The first two levels are open, so the reader sees the total, the net total and each line; prices and readings open on demand. The PDF is fetched rather than linked: a 409 ("not complete") becomes a message on the page instead of a `.pdf` file holding JSON.
 
 The message inbox polls every 15 seconds, because market partners send messages straight to the parser, not only through the upload button. Times are shown in German time with the zone ("02:30:00 CEST" and "02:30:00 CET" are two different instants on the fall-back night). An upload sends the file's bytes unchanged. EDIFACT files carry no charset, so the page labels them UTF-8 if they decode as UTF-8 and ISO 8859-1 (the UNOC character set) if not, and the parser decodes them.
+
+The live meter page connects to the SignalR hub with automatic reconnect (after 0, 2, 10 and 30 s). While it reconnects, an amber "Reconnecting…" banner keeps the last values on screen; after a reconnect the page asks the hub for its last 96 readings and takes that snapshot as the truth, so a restarted server (whose numbering starts again at 1) never mixes with the old readings. If reconnecting gives up, a red banner offers "Try again". The line is drawn without animation, since a new point every few seconds would otherwise redraw it constantly. The page takes the connection as a parameter, so tests drive it with a fake that pushes, drops and restores.

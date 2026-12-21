@@ -46,3 +46,39 @@ const germanTimeFormat = new Intl.DateTimeFormat('en-GB', {
 export function formatGermanTime(instant: string): string {
   return germanTimeFormat.format(new Date(instant))
 }
+
+const clockFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })
+
+/** The German wall-clock time of an instant, "18:45"; for axis ticks, where the date and zone would be noise. */
+export function formatGermanClock(instant: string): string {
+  return clockFormat.format(new Date(instant))
+}
+
+const meterFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+
+/** 0.1234 → "0.123 kWh": a 15-minute value at the meter's resolution of one watt-hour. */
+export function formatMeterKwh(kwh: number): string {
+  return `${meterFormat.format(kwh)} kWh`
+}
+
+const berlinDateFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short', year: 'numeric' })
+const berlinZoneFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', timeZoneName: 'short' })
+
+function germanZone(instant: Date): string {
+  return berlinZoneFormat.formatToParts(instant).find((part) => part.type === 'timeZoneName')?.value ?? ''
+}
+
+/**
+ * A quarter-hour in German time, "22 Dec 2026, 18:30–18:45 CET". On the night the clocks go back both ends carry
+ * their zone ("02:45 CEST–02:00 CET"), the only way to tell that 02:00 apart from the first one.
+ */
+export function formatGermanQuarter(start: string, end: string): string {
+  const from = new Date(start)
+  const to = new Date(end)
+  const [fromZone, toZone] = [germanZone(from), germanZone(to)]
+  const times =
+    fromZone === toZone
+      ? `${clockFormat.format(from)}–${clockFormat.format(to)} ${toZone}`
+      : `${clockFormat.format(from)} ${fromZone}–${clockFormat.format(to)} ${toZone}`
+  return `${berlinDateFormat.format(from)}, ${times}`
+}

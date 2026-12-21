@@ -12,8 +12,9 @@
 > - **Load profile heat-map:** every 15-minute value of a month as a days × hours grid, coloured on a diverging scale around the month's median hour, with a tooltip per hour (`/bff/market-locations/{malo}/load-profile`).
 > - **Invoices:** a customer's invoices and credit notes, and an invoice page with its lines, a PDF download and the "explain my bill" calculation tree as a collapsible recursive component. Read from energy-billing-engine through the BFF (`/bff/customers/{id}/invoices`, `/bff/invoices/{id}`, `/explain`, `/pdf`).
 > - **EDIFACT inbox:** received MSCONS/UTILMD messages with type, sender and state, a message page with the raw segments next to their plain-language explanation, and an upload. Through the BFF from edifact-energy-parser (`/bff/messages`).
+> - **Live meter:** a simulated household smart meter. A background service pushes the next 15-minute value over SignalR every 5 s; the page draws the last 24 hours as a line chart, shows a "Reconnecting…" banner when the connection drops and fills the gap from the hub once it is back (`/hubs/live-meter`).
 >
-> The other pages and the live stream follow. The sections below describe the target.
+> The forecast, CO₂ and tariff pages follow. The sections below describe the target.
 
 ---
 
@@ -115,6 +116,7 @@ BFF endpoints for the pages:
 | `GET` | `/bff/messages/{id}` | One message from three parser calls: state, history and rejection reasons, the raw text, and its segment-by-segment explanation. Text that is not EDIFACT comes back with `segments: null` and the reason in `explanationError`, not as an error |
 | `POST` | `/bff/messages` | Upload an EDIFACT file (`text/plain`, max 10 MB). The bytes and charset go to the parser unchanged, so an ISO 8859-1 UNOC file is decoded correctly. **201** with the new ID and state; a rejected message is a result (`state: Rejected` with `errors`), not an error. 400 for an empty or undecodable file |
 | `GET` | `/health` | Status of each backend service |
+| SignalR | `/hubs/live-meter` | Live meter stream. The server calls `Reading(reading)` on every client once per `LiveMeter:Interval` (default `00:00:05`); a client calls `GetRecent()` for the last 96 readings (one day) on connect and after each reconnect. Each reading has a gap-free `sequence`, its interval in German time (`+01:00`/`+02:00`) and `energyKwh` |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
 
@@ -177,7 +179,12 @@ Backend tests (no services or Docker needed):
   - One service down gives `Degraded`, still HTTP 200, and names the service that failed.
   - A 500 from a service counts as down.
   - Each service is called at its own configured URL.
-- **SignalR:** the live meter hub accepts SignalR negotiation.
+- **Live meter (simulated H0 household):**
+  - Readings are back-to-back quarter-hours in German time with their offset, numbered from 1. A German day has 92 of them on the spring-forward day, 100 on the fall-back day and 96 otherwise.
+  - Values are positive, at watt-hour resolution, reproducible with a seed, peak in the evening, and add up to 3,000–4,000 kWh a year.
+  - The buffer starts with the last 24 hours ending at the current quarter-hour, keeps exactly 96 and hands out snapshots that later readings do not change.
+  - Over real SignalR (long polling against the in-memory server): `GetRecent` returns the day, new readings are pushed on their own, and two clients get the same readings. A zero interval stops the start-up.
+  - The hub accepts SignalR negotiation.
 - **Billing client:** reads the billing engine's JSON, including dates and an open end. An unknown customer is `null`, not an error. A 404 on the list, a 500, an unreachable service, or a body of the wrong shape all become an `UpstreamException`.
 - **Customer endpoints:**
   - The list passes the rows through.
@@ -234,6 +241,8 @@ Frontend tests (`fetch` stubbed, real router and React Query):
   - A credit note names the invoice it cancels and shows "Credited"; a draft's total is not called "Amount due".
 - **Message inbox:** arrival in German time with the zone (02:30 CEST and 02:30 CET on the fall-back night), type ("Not EDIFACT" when there is none), sender, reference, state and error count. An upload is sent with its detected charset, reports "received but rejected with 2 errors" with a link, and the list refreshes. A failed upload and a parser that is down show the cause. Charset detection: UTF-8 and ASCII stay UTF-8, a lone Latin-1 byte means ISO 8859-1.
 - **Message page:** type and state, the history in German time, the rejection reasons (no empty badge for an error without a segment), the raw text behind a disclosure, and every segment with its values and meanings. Text that is not EDIFACT shows the reason instead of an explanation; unknown ID shows "not found".
+- **Live meter page** (SignalR connection replaced by a fake): the chart and table fill with the hub's day at once, with the latest quarter-hour ("22 Dec 2026, 18:15–18:30 CET"), its average power and the 24-hour total. A pushed reading is added and the oldest dropped. A dropped connection shows "Reconnecting…" and, once back, the readings missed meanwhile. After a server restart the hub's snapshot replaces the old readings instead of mixing with them, and a reading pushed before the snapshot answer is kept. If the hub cannot be reached, "Try again" connects anew; if reconnecting gives up, the last values stay on screen. Leaving the page closes the connection.
+- **Live readings window:** duplicates count once, order follows the sequence, only the newest 96 stay.
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
@@ -242,6 +251,7 @@ Frontend tests (`fetch` stubbed, real router and React Query):
   - An empty month says so instead of drawing an empty chart.
   - 404 shows "Market location not found", and 502 shows the cause with "Try again".
 - **Dates and periods:**
+  - A quarter-hour across the clock change names both zones ("02:45 CEST–02:00 CET").
   - The API's calendar days print the same in every browser time zone.
   - Month ranges are right in leap years, and month shifts cross year ends.
   - The current month follows the German clock: 23:30 UTC on 31 March is April.
