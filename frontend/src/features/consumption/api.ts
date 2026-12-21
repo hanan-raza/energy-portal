@@ -46,3 +46,39 @@ export function useConsumption(maLoId: string, granularity: Granularity, from: s
     placeholderData: keepPreviousData,
   })
 }
+
+/** One stored 15-minute value at its place on the German clock. */
+export interface LoadProfileInterval {
+  /** German calendar day, yyyy-MM-dd. */
+  day: string
+  /** Local clock hour 0–23; on the fall-back day hour 2 occurs twice, told apart by utcOffset. */
+  hour: number
+  minute: number
+  /** "+01:00" (winter time) or "+02:00" (summer time). */
+  utcOffset: string
+  energyKwh: number
+  /** Measured, Estimated or Replaced (substitute value, Ersatzwert). */
+  status: string | null
+}
+
+/** GET /bff/market-locations/{malo}/load-profile. */
+export interface LoadProfile {
+  marketLocationId: string
+  direction: 'Consumption' | 'Generation'
+  from: string
+  to: string
+  /** Stored values in time order; missing intervals are left out. */
+  intervals: LoadProfileInterval[]
+}
+
+export function useLoadProfile(maLoId: string, from: string, to: string) {
+  return useQuery({
+    queryKey: ['market-locations', maLoId, 'load-profile', from, to] as const,
+    queryFn: ({ signal }) =>
+      getJson<LoadProfile>(
+        `/bff/market-locations/${encodeURIComponent(maLoId)}/load-profile?${new URLSearchParams({ from, to })}`,
+        signal,
+      ),
+    placeholderData: keepPreviousData,
+  })
+}

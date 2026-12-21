@@ -29,3 +29,5 @@ The chart page is loaded with `React.lazy`: Recharts is the largest library, so 
 Charts have one series in one colour, `#0d9488` (teal-600), which passes the contrast and lightness checks on the white card. Hollow bars and points mark days or months with missing values. Each chart has a "Show values as a table" view for screen readers and for exact numbers.
 
 The dev server forwards `/bff`, `/health` and `/hubs` to the backend-for-frontend on port 5267.
+
+The load-profile heat-map is a plain HTML table, not a chart library, so every cell has an accessible label. Its colour scale is diverging around the **month's median hour**: blue is below typical, grey is typical (90–110 %), red is above. Centring on the location's own median makes peaks stand out for a household (evening) and a PV plant (midday) alike. Hours with 0 kWh are white, missing hours hatched, and the hour skipped when clocks go forward is a dashed outline. On the day the clocks go back, the 02:00 cell holds two real hours and is coloured by energy per hour.

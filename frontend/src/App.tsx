@@ -4,6 +4,7 @@ import Layout from './components/Layout.tsx'
 import { LoadingState } from './components/QueryStates.tsx'
 import CustomerDetailPage from './pages/CustomerDetailPage.tsx'
 import CustomersPage from './pages/CustomersPage.tsx'
+import LoadProfilePage from './pages/LoadProfilePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import OverviewPage from './pages/OverviewPage.tsx'
 
@@ -25,6 +26,7 @@ export default function App() {
             </Suspense>
           }
         />
+        <Route path="market-locations/:maLoId/load-profile" element={<LoadProfilePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

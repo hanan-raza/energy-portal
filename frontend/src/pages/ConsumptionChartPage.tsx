@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { MarketLocationHeader, MarketLocationNotFound, PeriodNav } from '../components/MarketLocationNav.tsx'
 import { ErrorState, LoadingState } from '../components/QueryStates.tsx'
 import { useConsumption, type ConsumptionChart, type Granularity } from '../features/consumption/api.ts'
 import { ApiError } from '../lib/api.ts'
@@ -44,12 +45,7 @@ export default function ConsumptionChartPage() {
         ← Customers
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-semibold">{feedIn ? 'Feed-in' : 'Consumption'}</h1>
-        <p className="mt-1 text-slate-600">
-          Market location <span className="font-mono text-sm">{maLoId}</span>
-        </p>
-      </div>
+      <MarketLocationHeader maLoId={maLoId} title={feedIn ? 'Feed-in' : 'Consumption'} month={month} />
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div role="group" aria-label="View" className="inline-flex rounded-md bg-slate-100 p-1">
@@ -68,26 +64,18 @@ export default function ConsumptionChartPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <PeriodButton label={view === 'daily' ? 'Previous month' : 'Previous year'} onClick={() => go({ month: shiftMonth(month, -step) })}>
-            ←
-          </PeriodButton>
-          <span className="min-w-36 text-center font-medium tabular-nums" aria-live="polite">
-            {periodLabel}
-          </span>
-          <PeriodButton label={view === 'daily' ? 'Next month' : 'Next year'} onClick={() => go({ month: shiftMonth(month, step) })}>
-            →
-          </PeriodButton>
-        </div>
+        <PeriodNav
+          label={periodLabel}
+          unit={view === 'daily' ? 'month' : 'year'}
+          onPrevious={() => go({ month: shiftMonth(month, -step) })}
+          onNext={() => go({ month: shiftMonth(month, step) })}
+        />
       </div>
 
       {isPending ? (
         <LoadingState label="Loading consumption…" />
       ) : error instanceof ApiError && error.status === 404 ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-6">
-          <h2 className="text-lg font-semibold">Market location not found</h2>
-          <p className="mt-1 text-slate-600">The meter data service has no market location {maLoId}.</p>
-        </div>
+        <MarketLocationNotFound maLoId={maLoId} />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
@@ -101,20 +89,6 @@ export default function ConsumptionChartPage() {
         </div>
       )}
     </section>
-  )
-}
-
-function PeriodButton({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className="rounded-md px-2.5 py-1.5 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 hover:text-slate-900"
-    >
-      {children}
-    </button>
   )
 }
 

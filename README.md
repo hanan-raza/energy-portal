@@ -9,6 +9,7 @@
 > - **Backend-for-frontend:** typed clients for the three services, a `/health` endpoint that checks each of them, and the SignalR hub.
 > - **Customers:** a customer table and a page per customer with its contracts, read from energy-billing-engine through the BFF (`/bff/customers`, `/bff/customers/{id}/contracts`).
 > - **Consumption charts:** per market location, a bar chart of daily energy for a month and a line chart of monthly totals for a year, with a summary card. Read from meter-data-service through the BFF (`/bff/market-locations/{malo}/consumption`).
+> - **Load profile heat-map:** every 15-minute value of a month as a days × hours grid, coloured on a diverging scale around the month's median hour, with a tooltip per hour (`/bff/market-locations/{malo}/load-profile`).
 >
 > The other pages and the live stream follow. The sections below describe the target.
 
@@ -103,6 +104,7 @@ BFF endpoints for the pages:
 | `GET` | `/bff/customers` | Customer table: name, customer number, market locations (MaLo-IDs), active and total contracts |
 | `GET` | `/bff/customers/{id}/contracts` | One customer and its contracts (start and end of supply, today's tariff and type, active), from two billing calls made in parallel. 404 if the customer is unknown |
 | `GET` | `/bff/market-locations/{malo}/consumption?granularity=daily&from=&to=` | Energy per German calendar day (`daily`) or month (`monthly`) for up to 366 days, the total, and how complete and how measured the data is. 404 if meter-data-service doesn't know the market location |
+| `GET` | `/bff/market-locations/{malo}/load-profile?from=&to=` | Every stored 15-minute value for up to 31 days, each with its German calendar day, local hour and minute, UTC offset (`+01:00`/`+02:00`) and status. On the fall-back day, 02:00 appears twice, told apart by the offset |
 | `GET` | `/health` | Status of each backend service |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
@@ -182,10 +184,27 @@ Backend tests (no services or Docker needed):
   - Bucket starts in `+01:00`, `+02:00` and UTC map to the right German day.
   - Per-point completeness: 92 values fill the 23-hour day and 100 the 25-hour day, 96 on the 25-hour day is 96 %, and half of December is 50 %.
 
+- **Load-profile endpoint:**
+  - Each quarter hour lands on its German day and clock time, even when the service sends UTC.
+  - Both 02:00 quarter hours of the fall-back day are kept, with `+02:00` and `+01:00`.
+  - A feed-in OBIS code (`1-1:2.x`) is labelled `Generation`.
+  - Bad MaLo-ID, 32 days, reversed or missing dates give 400 without an upstream call; unknown location 404; service down 502.
+
 Frontend tests (`fetch` stubbed, real router and React Query):
 - **Customer table:** shows a loading state, then rows with the link, market locations and "2 of 3" active contracts.
 - **Customer table, failure:** a 502 shows "A backend service is unavailable" with the cause, and "Try again" loads the data. An empty list says so.
 - **Contract page:** start and end dates as "1 Apr 2031", "Open-ended", tariff type and status. A 404 shows "Customer not found" instead of an error, and a 500 without a body is still an error.
+- **Heat-map logic:**
+  - Clock-change days are the last Sundays of March and October.
+  - Every day gets 24 cells; hours without values are "missing".
+  - The fall-back day's 02:00 cell holds both real hours (8 quarter hours) and is coloured by energy per hour, not the sum.
+  - The spring-forward day's 02:00 is "skipped", not missing.
+  - The median ignores 0 kWh hours (PV at night), and the bins split at 50/75/90/110/150/200 % of it.
+- **Load-profile page:**
+  - 31 rows × 24 hours, with an accessible label on each cell ("Sat, 24 Oct 2026, 18:00–19:00: 0.8 kWh").
+  - Hovering shows the exact quarter hours, with the UTC offset when 02:00 happens twice and the status when a value was substituted.
+  - The skipped March hour says "does not exist", and the tab link keeps the month.
+  - Empty month, 404 and 502 states.
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
