@@ -26,11 +26,15 @@ export interface StubRoute {
   headers?: Record<string, string>
 }
 
-/** Replaces fetch with answers by URL path (the query string is ignored); returns the mock to inspect calls. */
+/**
+ * Replaces fetch with answers by URL path (the query string is ignored); returns the mock to inspect calls.
+ * A key may start with a method ("POST /bff/messages") when one path answers GET and POST differently.
+ */
 export function stubFetch(routes: Record<string, StubRoute>) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    const route = routes[new URL(url, 'http://localhost').pathname]
+    const path = new URL(url, 'http://localhost').pathname
+    const route = routes[`${init?.method ?? 'GET'} ${path}`] ?? routes[path]
     if (!route) {
       return new Response(null, { status: 404 })
     }

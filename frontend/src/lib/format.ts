@@ -30,3 +30,19 @@ const centsFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, m
 export function formatValue(value: number, unit: string): string {
   return `${(unit === 'EUR' ? centsFormat : preciseFormat).format(value)} ${unit}`
 }
+
+const germanTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Berlin',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZoneName: 'short',
+})
+
+/** An instant in German time with its zone, e.g. "21 Dec 2026, 10:00:00 CET"; summer instants show "CEST". */
+export function formatGermanTime(instant: string): string {
+  return germanTimeFormat.format(new Date(instant))
+}

@@ -34,3 +34,13 @@ async function readProblem(response: Response): Promise<ProblemDetails> {
     return {}
   }
 }
+
+/** POSTs a raw body (e.g. a file) and reads the JSON answer; any non-2xx answer becomes an {@link ApiError}. */
+export async function postBody<T>(path: string, body: BodyInit, contentType: string): Promise<T> {
+  const response = await fetch(path, { method: 'POST', body, headers: { 'Content-Type': contentType, Accept: 'application/json' } })
+  if (!response.ok) {
+    const problem = await readProblem(response)
+    throw new ApiError(response.status, problem.title ?? `Request failed with ${response.status}`, problem.detail)
+  }
+  return (await response.json()) as T
+}

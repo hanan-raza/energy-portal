@@ -4,6 +4,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 const navigation = [
   { to: '/', label: 'Overview', end: true },
   { to: '/customers', label: 'Customers', end: false },
+  { to: '/messages', label: 'Messages', end: false },
 ]
 
 export default function Layout() {

@@ -37,10 +37,10 @@ describe('LoadProfilePage', () => {
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(1 + 31)
     expect(within(rows[0]).getAllByRole('columnheader')).toHaveLength(1 + 24)
-    expect(within(table).getByRole('cell', { name: 'Sat, 24 Oct 2026, 18:00–19:00: 0.8 kWh' })).toBeInTheDocument()
-    expect(within(table).getByRole('cell', { name: 'Sat, 24 Oct 2026, 17:00–18:00: no values' })).toBeInTheDocument()
+    expect(within(table).getByLabelText('Sat, 24 Oct 2026, 18:00–19:00: 0.8 kWh', { selector: 'td' })).toBeInTheDocument()
+    expect(within(table).getByLabelText('Sat, 24 Oct 2026, 17:00–18:00: no values', { selector: 'td' })).toBeInTheDocument()
     // The fall-back day's 02:00 hour holds both real hours.
-    expect(within(table).getByRole('cell', { name: 'Sun, 25 Oct 2026, 02:00–03:00 (twice, clock change): 0.4 kWh' })).toBeInTheDocument()
+    expect(within(table).getByLabelText('Sun, 25 Oct 2026, 02:00–03:00 (twice, clock change): 0.4 kWh', { selector: 'td' })).toBeInTheDocument()
 
     const query = new URL(String(fetchMock.mock.calls[0][0]), 'http://localhost').searchParams
     expect([query.get('from'), query.get('to')]).toEqual(['2026-10-01', '2026-10-31'])
@@ -50,7 +50,7 @@ describe('LoadProfilePage', () => {
     stubFetch({ [apiPath]: { body: october } })
     renderPage(<LoadProfilePage />, page())
 
-    await userEvent.hover(await screen.findByRole('cell', { name: /Sun, 25 Oct 2026, 02:00–03:00/ }))
+    await userEvent.hover(await screen.findByLabelText(/Sun, 25 Oct 2026, 02:00–03:00/, { selector: 'td' }))
 
     const tooltip = screen.getByRole('tooltip')
     expect(tooltip).toHaveTextContent('Sun, 25 Oct 2026, 02:00–03:00')
@@ -65,7 +65,7 @@ describe('LoadProfilePage', () => {
 
     renderPage(<LoadProfilePage />, page('2026-03'))
 
-    expect(await screen.findByRole('cell', { name: 'Sun, 29 Mar 2026, 02:00–03:00: does not exist (clocks go forward)' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Sun, 29 Mar 2026, 02:00–03:00: does not exist (clocks go forward)', { selector: 'td' })).toBeInTheDocument()
   })
 
   it('keeps the month when switching to the consumption tab', async () => {

@@ -7,6 +7,8 @@ import CustomersPage from './pages/CustomersPage.tsx'
 import InvoiceDetailPage from './pages/InvoiceDetailPage.tsx'
 import InvoicesPage from './pages/InvoicesPage.tsx'
 import LoadProfilePage from './pages/LoadProfilePage.tsx'
+import MessageDetailPage from './pages/MessageDetailPage.tsx'
+import MessagesPage from './pages/MessagesPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import OverviewPage from './pages/OverviewPage.tsx'
 
@@ -22,6 +24,8 @@ export default function App() {
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="customers/:id/invoices" element={<InvoicesPage />} />
         <Route path="invoices/:id" element={<InvoiceDetailPage />} />
+        <Route path="messages" element={<MessagesPage />} />
+        <Route path="messages/:id" element={<MessageDetailPage />} />
         <Route
           path="market-locations/:maLoId/consumption"
           element={

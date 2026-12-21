@@ -232,6 +232,8 @@ Frontend tests (`fetch` stubbed, real router and React Query):
   - An invoice without a recorded tree says so in words instead of an error box.
   - The PDF download uses the server's file name. A 409 shows why the PDF cannot be created instead of saving the error as a file.
   - A credit note names the invoice it cancels and shows "Credited"; a draft's total is not called "Amount due".
+- **Message inbox:** arrival in German time with the zone (02:30 CEST and 02:30 CET on the fall-back night), type ("Not EDIFACT" when there is none), sender, reference, state and error count. An upload is sent with its detected charset, reports "received but rejected with 2 errors" with a link, and the list refreshes. A failed upload and a parser that is down show the cause. Charset detection: UTF-8 and ASCII stay UTF-8, a lone Latin-1 byte means ISO 8859-1.
+- **Message page:** type and state, the history in German time, the rejection reasons (no empty badge for an error without a segment), the raw text behind a disclosure, and every segment with its values and meanings. Text that is not EDIFACT shows the reason instead of an explanation; unknown ID shows "not found".
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
