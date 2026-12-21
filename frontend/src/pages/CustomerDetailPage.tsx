@@ -25,9 +25,17 @@ export default function CustomerDetailPage() {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
         <>
-          <div>
-            <h1 className="text-2xl font-semibold">{data.customer.name}</h1>
-            <p className="mt-1 text-slate-600">Customer number {data.customer.customerNumber}</p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-semibold">{data.customer.name}</h1>
+              <p className="mt-1 text-slate-600">Customer number {data.customer.customerNumber}</p>
+            </div>
+            <Link
+              to={`/customers/${data.customer.id}/invoices`}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-teal-700 ring-1 ring-slate-200 hover:bg-slate-100"
+            >
+              Invoices →
+            </Link>
           </div>
           <ContractTable contracts={data.contracts} />
         </>

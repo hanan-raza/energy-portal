@@ -14,3 +14,19 @@ const kwhFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 1, max
 export function formatKwh(kwh: number): string {
   return `${kwhFormat.format(kwh)} kWh`
 }
+
+/** 128.15 → "€128.15", -128.15 → "-€128.15". */
+export function formatMoney(amount: number, currency: string): string {
+  return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(amount)
+}
+
+const preciseFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 6 })
+const centsFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+
+/**
+ * A value with its unit, as the billing engine computed it: prices keep their six decimals (0.328767 EUR per day),
+ * so a reader can redo the multiplication; whole euro amounts still show cents.
+ */
+export function formatValue(value: number, unit: string): string {
+  return `${(unit === 'EUR' ? centsFormat : preciseFormat).format(value)} ${unit}`
+}

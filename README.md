@@ -10,6 +10,7 @@
 > - **Customers:** a customer table and a page per customer with its contracts, read from energy-billing-engine through the BFF (`/bff/customers`, `/bff/customers/{id}/contracts`).
 > - **Consumption charts:** per market location, a bar chart of daily energy for a month and a line chart of monthly totals for a year, with a summary card. Read from meter-data-service through the BFF (`/bff/market-locations/{malo}/consumption`).
 > - **Load profile heat-map:** every 15-minute value of a month as a days × hours grid, coloured on a diverging scale around the month's median hour, with a tooltip per hour (`/bff/market-locations/{malo}/load-profile`).
+> - **Invoices:** a customer's invoices and credit notes, and an invoice page with its lines, a PDF download and the "explain my bill" calculation tree as a collapsible recursive component. Read from energy-billing-engine through the BFF (`/bff/customers/{id}/invoices`, `/bff/invoices/{id}`, `/explain`, `/pdf`).
 >
 > The other pages and the live stream follow. The sections below describe the target.
 
@@ -105,6 +106,10 @@ BFF endpoints for the pages:
 | `GET` | `/bff/customers/{id}/contracts` | One customer and its contracts (start and end of supply, today's tariff and type, active), from two billing calls made in parallel. 404 if the customer is unknown |
 | `GET` | `/bff/market-locations/{malo}/consumption?granularity=daily&from=&to=` | Energy per German calendar day (`daily`) or month (`monthly`) for up to 366 days, the total, and how complete and how measured the data is. 404 if meter-data-service doesn't know the market location |
 | `GET` | `/bff/market-locations/{malo}/load-profile?from=&to=` | Every stored 15-minute value for up to 31 days, each with its German calendar day, local hour and minute, UTC offset (`+01:00`/`+02:00`) and status. On the fall-back day, 02:00 appears twice, told apart by the offset |
+| `GET` | `/bff/customers/{id}/invoices` | One customer and their invoices and credit notes, newest billing period first: number, contract, type, status, invoice date, period and gross total. 404 if the customer is unknown |
+| `GET` | `/bff/invoices/{id}` | One invoice with net, VAT and gross totals and its lines (quantity, unit, unit price, amount) |
+| `GET` | `/bff/invoices/{id}/explain` | The "explain my bill" tree: each amount with its formula and the values it came from, down to prices, days and readings. **409** if the invoice was created before trees were recorded |
+| `GET` | `/bff/invoices/{id}/pdf` | The invoice PDF as a download (`R-….pdf`). **409** if the invoice cannot be printed yet |
 | `GET` | `/health` | Status of each backend service |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
@@ -190,6 +195,12 @@ Backend tests (no services or Docker needed):
   - A feed-in OBIS code (`1-1:2.x`) is labelled `Generation`.
   - Bad MaLo-ID, 32 days, reversed or missing dates give 400 without an upstream call; unknown location 404; service down 502.
 
+- **Invoice endpoints:**
+  - The invoice list combines the customer and their invoices from two parallel calls; a credit note keeps its negative total and names the invoice it cancels.
+  - The calculation tree is passed on node by node, formulas and nested inputs included.
+  - The PDF keeps its content type and file name.
+  - The billing engine's 409 ("No calculation recorded", "not complete") is passed on as 409 with its title and detail, so the page can explain it; any other error is a 502. Unknown invoice or customer gives 404.
+
 Frontend tests (`fetch` stubbed, real router and React Query):
 - **Customer table:** shows a loading state, then rows with the link, market locations and "2 of 3" active contracts.
 - **Customer table, failure:** a 502 shows "A backend service is unavailable" with the cause, and "Try again" loads the data. An empty list says so.
@@ -205,6 +216,13 @@ Frontend tests (`fetch` stubbed, real router and React Query):
   - Hovering shows the exact quarter hours, with the UTC offset when 02:00 happens twice and the status when a value was substituted.
   - The skipped March hour says "does not exist", and the tab link keeps the month.
   - Empty month, 404 and 502 states.
+- **Invoice list:** newest first, with billing period, invoice date, total (negative for a credit note, struck through when cancelled), status and a link to each invoice. Empty list, 404 and 502 states.
+- **Invoice page:**
+  - Totals and lines, with unit prices to six decimals ("0.328767 EUR/day") and the VAT rate as a percentage.
+  - The calculation tree opens two levels; deeper steps open on click (`aria-expanded`), and "Expand all" / "Collapse all" work.
+  - An invoice without a recorded tree says so in words instead of an error box.
+  - The PDF download uses the server's file name. A 409 shows why the PDF cannot be created instead of saving the error as a file.
+  - A credit note names the invoice it cancels and shows "Credited"; a draft's total is not called "Amount due".
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.

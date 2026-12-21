@@ -18,13 +18,24 @@ export function renderPage(page: ReactElement, { path = '/', url = path }: { pat
   )
 }
 
+/** One stubbed answer: JSON `body`, or `raw` bytes (e.g. a PDF) with their own `headers`. */
+export interface StubRoute {
+  status?: number
+  body?: unknown
+  raw?: BodyInit
+  headers?: Record<string, string>
+}
+
 /** Replaces fetch with answers by URL path (the query string is ignored); returns the mock to inspect calls. */
-export function stubFetch(routes: Record<string, { status?: number; body?: unknown }>) {
+export function stubFetch(routes: Record<string, StubRoute>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const route = routes[new URL(url, 'http://localhost').pathname]
     if (!route) {
       return new Response(null, { status: 404 })
+    }
+    if (route.raw !== undefined) {
+      return new Response(route.raw, { status: route.status ?? 200, headers: route.headers })
     }
     return new Response(route.body === undefined ? null : JSON.stringify(route.body), {
       status: route.status ?? 200,

@@ -4,6 +4,8 @@ import Layout from './components/Layout.tsx'
 import { LoadingState } from './components/QueryStates.tsx'
 import CustomerDetailPage from './pages/CustomerDetailPage.tsx'
 import CustomersPage from './pages/CustomersPage.tsx'
+import InvoiceDetailPage from './pages/InvoiceDetailPage.tsx'
+import InvoicesPage from './pages/InvoicesPage.tsx'
 import LoadProfilePage from './pages/LoadProfilePage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import OverviewPage from './pages/OverviewPage.tsx'
@@ -18,6 +20,8 @@ export default function App() {
         <Route index element={<OverviewPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
+        <Route path="customers/:id/invoices" element={<InvoicesPage />} />
+        <Route path="invoices/:id" element={<InvoiceDetailPage />} />
         <Route
           path="market-locations/:maLoId/consumption"
           element={
