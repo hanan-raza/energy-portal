@@ -6,7 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddUpstreamClients(builder.Configuration);
 builder.Services.AddUpstreamHealthChecks();
-builder.Services.AddSignalR();
+builder.Services.AddLiveMeter(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
