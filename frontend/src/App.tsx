@@ -11,6 +11,7 @@ import MessageDetailPage from './pages/MessageDetailPage.tsx'
 import MessagesPage from './pages/MessagesPage.tsx'
 import NotFoundPage from './pages/NotFoundPage.tsx'
 import OverviewPage from './pages/OverviewPage.tsx'
+import TariffAdvisorPage from './pages/TariffAdvisorPage.tsx'
 
 // Recharts is most of the bundle; pages without charts should not wait for it.
 const ConsumptionChartPage = lazy(() => import('./pages/ConsumptionChartPage.tsx'))
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerDetailPage />} />
         <Route path="customers/:id/invoices" element={<InvoicesPage />} />
+        <Route path="customers/:id/tariff-advice" element={<TariffAdvisorPage />} />
         <Route path="invoices/:id" element={<InvoiceDetailPage />} />
         <Route path="messages" element={<MessagesPage />} />
         <Route path="messages/:id" element={<MessageDetailPage />} />
