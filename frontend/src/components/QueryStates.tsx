@@ -1,10 +1,75 @@
 import { ApiError } from '../lib/api.ts'
 
-export function LoadingState({ label }: { label: string }) {
+/** The layout a page will have once its data is there, so the content does not jump when it arrives. */
+export type LoadingShape = 'table' | 'chart' | 'detail' | 'cards'
+
+/**
+ * Loading skeleton: grey blocks in the shape of the page that is coming, with the label as text (and as the
+ * status a screen reader announces). The pulse is skipped for readers who asked for reduced motion.
+ */
+export function LoadingState({ label, shape = 'table' }: { label: string; shape?: LoadingShape }) {
   return (
-    <div role="status" className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-6 text-slate-600">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" aria-hidden="true" />
-      {label}
+    <div role="status" className="space-y-4">
+      <p className="text-sm text-slate-500">{label}</p>
+      <div aria-hidden="true" className="space-y-4 motion-safe:animate-pulse">
+        {shape === 'table' && <TableBones />}
+        {shape === 'chart' && (
+          <>
+            <CardBones />
+            <div className="rounded-lg border border-slate-200 bg-white p-6">
+              <Bone className="w-48" />
+              <div className="mt-4 h-72 rounded bg-slate-100" />
+            </div>
+          </>
+        )}
+        {shape === 'detail' && (
+          <>
+            <CardBones />
+            <TableBones rows={3} />
+          </>
+        )}
+        {shape === 'cards' && (
+          <>
+            <CardBones />
+            <div className="grid gap-4 md:grid-cols-2">
+              <CardBones />
+              <CardBones />
+            </div>
+            <TableBones rows={1} />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Bone({ className }: { className: string }) {
+  return <div className={`h-4 rounded bg-slate-200 ${className}`} />
+}
+
+function CardBones() {
+  return (
+    <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-6">
+      <Bone className="w-40" />
+      <div className="h-8 w-56 rounded bg-slate-200" />
+      <Bone className="w-3/4" />
+    </div>
+  )
+}
+
+function TableBones({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+      <div className="bg-slate-50 px-4 py-3">
+        <Bone className="w-1/3" />
+      </div>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex gap-6 border-t border-slate-100 px-4 py-3">
+          <Bone className="w-1/4" />
+          <Bone className="w-1/3" />
+          <Bone className="w-1/6" />
+        </div>
+      ))}
     </div>
   )
 }
