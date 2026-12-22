@@ -13,8 +13,9 @@
 > - **Invoices:** a customer's invoices and credit notes, and an invoice page with its lines, a PDF download and the "explain my bill" calculation tree as a collapsible recursive component. Read from energy-billing-engine through the BFF (`/bff/customers/{id}/invoices`, `/bff/invoices/{id}`, `/explain`, `/pdf`).
 > - **EDIFACT inbox:** received MSCONS/UTILMD messages with type, sender and state, a message page with the raw segments next to their plain-language explanation, and an upload. Through the BFF from edifact-energy-parser (`/bff/messages`).
 > - **Live meter:** a simulated household smart meter. A background service pushes the next 15-minute value over SignalR every 5 s; the page draws the last 24 hours as a line chart, shows a "Reconnecting…" banner when the connection drops and fills the gap from the hub once it is back (`/hubs/live-meter`).
+> - **Consumption forecast:** an ML.NET SSA model trained on the last 13 weeks of complete days forecasts the next 7 days with a 95 % band, drawn as a dashed line and shaded band over the daily chart, with a card naming what it was trained on (`/bff/market-locations/{malo}/forecast`).
 >
-> The forecast, CO₂ and tariff pages follow. The sections below describe the target.
+> The CO₂ and tariff pages follow. The sections below describe the target.
 
 ---
 
@@ -116,6 +117,7 @@ BFF endpoints for the pages:
 | `GET` | `/bff/messages/{id}` | One message from three parser calls: state, history and rejection reasons, the raw text, and its segment-by-segment explanation. Text that is not EDIFACT comes back with `segments: null` and the reason in `explanationError`, not as an error |
 | `POST` | `/bff/messages` | Upload an EDIFACT file (`text/plain`, max 10 MB). The bytes and charset go to the parser unchanged, so an ISO 8859-1 UNOC file is decoded correctly. **201** with the new ID and state; a rejected message is a result (`state: Rejected` with `errors`), not an error. 400 for an empty or undecodable file |
 | `GET` | `/health` | Status of each backend service |
+| `GET` | `/bff/market-locations/{malo}/forecast?days=7` | Daily forecast (1–31 days) for the days after the last **complete** day of history, each with a lower and upper bound (95 %). Trained with ML.NET SSA on the last 91 complete days (gaps interpolated and counted in `filledDays`); results cached for an hour; the dev launch profile trains the two demo locations at start-up (`Forecast:WarmUp`). **422** with fewer than 31 complete days in the last 119 |
 | SignalR | `/hubs/live-meter` | Live meter stream. The server calls `Reading(reading)` on every client once per `LiveMeter:Interval` (default `00:00:05`); a client calls `GetRecent()` for the last 96 readings (one day) on connect and after each reconnect. Each reading has a gap-free `sequence`, its interval in German time (`+01:00`/`+02:00`) and `energyKwh` |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
@@ -179,6 +181,11 @@ Backend tests (no services or Docker needed):
   - One service down gives `Degraded`, still HTTP 200, and names the service that failed.
   - A 500 from a service counts as down.
   - Each service is called at its own configured URL.
+- **Forecast (ML.NET SSA):**
+  - The weekly rhythm is learned: on a 10 kWh weekday / 12 kWh weekend series the forecast weekend is 1.5–2.5 kWh higher.
+  - Every value lies inside its band, the band is wider for a noisy history, the same history gives the same forecast, only the last 13 weeks count, nothing is negative (PV in winter) and values are at watt-hour resolution. Under 31 days is refused.
+  - History: days are put in calendar order; missing or partly stored days inside are interpolated and counted; incomplete days at either end are dropped, so the forecast starts after the last complete day; gaps outside the training window are not counted.
+  - Endpoint (fake clock, meter-data stub): forecasts 17–23 Dec after a history ending 16 Dec with a partial 17 Dec, asks for the right 119 days, weekend higher. Trained once and served from the cache for 59 minutes, retrained after 61. Warm-up trains configured locations at start-up (the next request needs no meter-data call), and a failed warm-up does not stop the portal. 30 days give 422 with the count; bad MaLo-ID or days 0/32 give 400 without a call; unknown 404; service down 502.
 - **Live meter (simulated H0 household):**
   - Readings are back-to-back quarter-hours in German time with their offset, numbered from 1. A German day has 92 of them on the spring-forward day, 100 on the fall-back day and 96 otherwise.
   - Values are positive, at watt-hour resolution, reproducible with a seed, peak in the evening, and add up to 3,000–4,000 kWh a year.
@@ -243,6 +250,7 @@ Frontend tests (`fetch` stubbed, real router and React Query):
 - **Message page:** type and state, the history in German time, the rejection reasons (no empty badge for an error without a segment), the raw text behind a disclosure, and every segment with its values and meanings. Text that is not EDIFACT shows the reason instead of an explanation; unknown ID shows "not found".
 - **Live meter page** (SignalR connection replaced by a fake): the chart and table fill with the hub's day at once, with the latest quarter-hour ("22 Dec 2026, 18:15–18:30 CET"), its average power and the 24-hour total. A pushed reading is added and the oldest dropped. A dropped connection shows "Reconnecting…" and, once back, the readings missed meanwhile. After a server restart the hub's snapshot replaces the old readings instead of mixing with them, and a reading pushed before the snapshot answer is kept. If the hub cannot be reached, "Try again" connects anew; if reconnecting gives up, the last values stay on screen. Leaving the page closes the connection.
 - **Live readings window:** duplicates count once, order follows the sequence, only the newest 96 stay.
+- **Consumption forecast on the page:** the card names the forecast days, the expected total and the training days (with interpolated days); the daily chart gets a legend and the table a "Forecast" column with each day's range. When another month is shown, "Show December 2026" jumps to it. A 422 is a sentence ("No forecast: …"), not an alert, and the chart stays. The monthly view asks for no forecast.
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
@@ -262,7 +270,9 @@ CI runs the backend build and tests, and a separate frontend job (`npm ci`, type
 
 ## Design Decisions
 
-See `docs/adr/` for Architecture Decision Records.
+See `docs/adr/` for Architecture Decision Records:
+
+- [ADR 001](docs/adr/001-forecast-training-window.md): train the consumption forecast on the last 13 weeks, chosen by a backtest (a whole year flattened the weekly rhythm).
 
 ---
 

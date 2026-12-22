@@ -82,3 +82,45 @@ export function useLoadProfile(maLoId: string, from: string, to: string) {
     placeholderData: keepPreviousData,
   })
 }
+
+/** One forecast day with its confidence band. */
+export interface ForecastPoint {
+  day: string
+  energyKwh: number
+  lowerKwh: number
+  upperKwh: number
+}
+
+/** GET /bff/market-locations/{malo}/forecast: SSA forecast for the days after the last complete day of history. */
+export interface ConsumptionForecast {
+  marketLocationId: string
+  direction: 'Consumption' | 'Generation'
+  /** First and last day the model was trained on. */
+  historyFrom: string
+  historyTo: string
+  historyDays: number
+  /** Training days that were missing or incomplete and were interpolated. */
+  filledDays: number
+  /** Probability that a day falls inside its band, e.g. 95. */
+  confidencePercent: number
+  trainedAt: string
+  points: ForecastPoint[]
+}
+
+export const forecastDays = 7
+
+export function useForecast(maLoId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['market-locations', maLoId, 'forecast', forecastDays] as const,
+    queryFn: ({ signal }) =>
+      getJson<ConsumptionForecast>(
+        `/bff/market-locations/${encodeURIComponent(maLoId)}/forecast?days=${forecastDays}`,
+        signal,
+      ),
+    enabled,
+    // The BFF retrains at most hourly; paging between months must not ask again.
+    staleTime: 60 * 60 * 1000,
+    // 422 (too little history) and 404 are answers, not hiccups.
+    retry: false,
+  })
+}
