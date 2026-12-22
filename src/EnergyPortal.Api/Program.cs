@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Co2;
 using EnergyPortal.Api.Forecast;
 using EnergyPortal.Api.Health;
 using EnergyPortal.Api.Live;
@@ -9,6 +10,7 @@ builder.Services.AddUpstreamClients(builder.Configuration);
 builder.Services.AddUpstreamHealthChecks();
 builder.Services.AddLiveMeter(builder.Configuration);
 builder.Services.AddForecasts(builder.Configuration);
+builder.Services.AddCo2Estimates(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
