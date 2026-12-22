@@ -35,7 +35,44 @@ public sealed class BillingEngineClient(HttpClient http) : UpstreamClient(http, 
     /// <summary>The invoice as PDF, or <c>null</c> if it does not exist; an incomplete invoice is a 409 <see cref="UpstreamException"/>.</summary>
     public Task<UpstreamFile?> FindInvoicePdfAsync(Guid id, CancellationToken cancellationToken) =>
         FindFileAsync($"api/billing/invoices/{id}/pdf", cancellationToken);
+
+    /// <summary>
+    /// The customer's fixed tariffs priced against a dynamic tariff (Tarifvergleich), or <c>null</c> if the billing engine
+    /// does not know the customer. A period it cannot compare is an <see cref="UpstreamException"/> with status 422.
+    /// </summary>
+    public Task<BillingTariffComparison?> FindTariffComparisonAsync(
+        Guid customerId, DateOnly periodStart, DateOnly periodEnd, Guid dynamicTariffId, CancellationToken cancellationToken) =>
+        FindJsonAsync<BillingTariffComparison>(
+            FormattableString.Invariant(
+                $"api/billing/customers/{customerId}/tariff-comparison?periodStart={periodStart:yyyy-MM-dd}&periodEnd={periodEnd:yyyy-MM-dd}&dynamicTariffId={dynamicTariffId}"),
+            cancellationToken);
 }
+
+/// <summary>The billing engine's tariff comparison: gross totals on the fixed tariffs and on the dynamic tariff.</summary>
+/// <param name="Saving">Fixed minus dynamic total; positive means the dynamic tariff is cheaper.</param>
+/// <param name="SavingPercent">The saving in percent of the fixed total; <c>null</c> if the fixed total is zero.</param>
+public sealed record BillingTariffComparison(
+    DateOnly PeriodStart,
+    DateOnly PeriodEnd,
+    string DynamicTariff,
+    string Currency,
+    decimal FixedTotal,
+    decimal DynamicTotal,
+    decimal Saving,
+    decimal? SavingPercent,
+    IReadOnlyList<BillingContractComparison> Contracts);
+
+/// <summary>The comparison for one contract, over the part of the period it supplies.</summary>
+public sealed record BillingContractComparison(
+    string ContractNumber,
+    DateOnly PeriodStart,
+    DateOnly PeriodEnd,
+    IReadOnlyList<string> FixedTariffs,
+    decimal ConsumptionKwh,
+    decimal FixedTotal,
+    decimal DynamicTotal,
+    decimal Saving,
+    decimal? SavingPercent);
 
 /// <summary>A row of the billing engine's invoice list of a customer.</summary>
 /// <param name="Type"><c>Invoice</c> or <c>CreditNote</c> (Stornorechnung).</param>

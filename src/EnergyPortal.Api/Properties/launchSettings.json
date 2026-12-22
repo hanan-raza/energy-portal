@@ -9,7 +9,8 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Forecast__WarmUp__0": "51238696781",
-        "Forecast__WarmUp__1": "51238696799"
+        "Forecast__WarmUp__1": "51238696799",
+        "TariffAdvisor__DynamicTariffId": "7a1f0c55-2b8e-4d4b-9a51-3f2e6c0d9b10"
       }
     },
     "https": {

@@ -27,6 +27,10 @@ Accept: application/json
 GET {{portal}}/bff/customers/00000000-0000-0000-0000-000000000000/invoices
 Accept: application/json
 
+### Tariff advisor: fixed tariffs against the configured dynamic tariff (TariffAdvisor:DynamicTariffId)
+GET {{portal}}/bff/customers/00000000-0000-0000-0000-000000000000/tariff-advice?periodStart=2026-11-01&periodEnd=2026-11-30
+Accept: application/json
+
 ### "Explain my bill": the calculation tree of an invoice
 GET {{portal}}/bff/invoices/00000000-0000-0000-0000-000000000000/explain
 Accept: application/json

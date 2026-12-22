@@ -2,6 +2,7 @@ using EnergyPortal.Api.Co2;
 using EnergyPortal.Api.Forecast;
 using EnergyPortal.Api.Health;
 using EnergyPortal.Api.Live;
+using EnergyPortal.Api.Tariffs;
 using EnergyPortal.Api.Upstreams;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +12,7 @@ builder.Services.AddUpstreamHealthChecks();
 builder.Services.AddLiveMeter(builder.Configuration);
 builder.Services.AddForecasts(builder.Configuration);
 builder.Services.AddCo2Estimates(builder.Configuration);
+builder.Services.AddTariffAdvisor(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
