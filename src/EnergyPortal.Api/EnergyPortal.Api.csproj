@@ -9,6 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="EnergyPortal.Tests.Unit" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="Microsoft.ML.TimeSeries" Version="5.0.0" />
   </ItemGroup>
 
 </Project>

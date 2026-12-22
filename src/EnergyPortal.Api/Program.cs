@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Forecast;
 using EnergyPortal.Api.Health;
 using EnergyPortal.Api.Live;
 using EnergyPortal.Api.Upstreams;
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddUpstreamClients(builder.Configuration);
 builder.Services.AddUpstreamHealthChecks();
 builder.Services.AddLiveMeter(builder.Configuration);
+builder.Services.AddForecasts(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 

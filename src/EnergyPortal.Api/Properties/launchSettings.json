@@ -7,7 +7,9 @@
       "launchBrowser": false,
       "applicationUrl": "http://localhost:5267",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Forecast__WarmUp__0": "51238696781",
+        "Forecast__WarmUp__1": "51238696799"
       }
     },
     "https": {
