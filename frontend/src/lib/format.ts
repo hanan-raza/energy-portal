@@ -82,3 +82,11 @@ export function formatGermanQuarter(start: string, end: string): string {
       : `${clockFormat.format(from)} ${fromZone}–${clockFormat.format(to)} ${toZone}`
   return `${berlinDateFormat.format(from)}, ${times}`
 }
+
+const kgFormat = new Intl.NumberFormat('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+/** 146.03 → "146.0 kg CO₂"; from one tonne on, the tonnes follow: "1,105.2 kg CO₂ (1.11 t)". */
+export function formatCo2(kg: number): string {
+  const tonnes = kg >= 1000 ? ` (${(kg / 1000).toLocaleString('en-GB', { maximumFractionDigits: 2 })} t)` : ''
+  return `${kgFormat.format(kg)} kg CO₂${tonnes}`
+}

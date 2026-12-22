@@ -5,6 +5,7 @@ export function MarketLocationHeader({ maLoId, title, month }: { maLoId: string;
   const tabs = [
     { to: `/market-locations/${maLoId}/consumption?month=${month}`, label: 'Consumption' },
     { to: `/market-locations/${maLoId}/load-profile?month=${month}`, label: 'Load profile' },
+    { to: `/market-locations/${maLoId}/co2?month=${month}`, label: 'CO₂' },
   ]
   return (
     <div className="space-y-4">

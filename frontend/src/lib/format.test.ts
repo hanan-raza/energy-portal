@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDay, formatGermanClock, formatGermanQuarter, formatMeterKwh } from './format.ts'
+import { formatCo2, formatDay, formatGermanClock, formatGermanQuarter, formatMeterKwh } from './format.ts'
 
 describe('formatDay', () => {
   it('prints the calendar day the API sent, whatever the browser time zone', () => {
@@ -29,5 +29,12 @@ describe('formatGermanQuarter', () => {
 
   it('gives each end its own zone across the clock change', () => {
     expect(formatGermanQuarter('2026-10-25T00:45:00Z', '2026-10-25T01:00:00Z')).toBe('25 Oct 2026, 02:45 CEST–02:00 CET')
+  })
+})
+
+describe('formatCo2', () => {
+  it('shows kilograms, and tonnes too from one tonne on', () => {
+    expect(formatCo2(146.03)).toBe('146.0 kg CO₂')
+    expect(formatCo2(1105.24)).toBe('1,105.2 kg CO₂ (1.11 t)')
   })
 })

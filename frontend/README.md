@@ -25,7 +25,7 @@ Layout:
 - `src/components`: the shared layout and the loading and error states.
 - `src/lib`: the fetch helper (`ApiError` carries the problem details), date, energy and period helpers (months in German time), and the query client.
 
-The chart pages (consumption, live meter) are loaded with `React.lazy`: Recharts is the largest library, so pages without charts load without it.
+The chart pages (consumption, live meter, CO₂) are loaded with `React.lazy`: Recharts is the largest library, so pages without charts load without it.
 
 Charts have one series in one colour, `#0d9488` (teal-600), which passes the contrast and lightness checks on the white card. Hollow bars and points mark days or months with missing values. Each chart has a "Show values as a table" view for screen readers and for exact numbers.
 
@@ -38,3 +38,5 @@ The invoice page renders the billing engine's "explain my bill" tree with a recu
 The message inbox polls every 15 seconds, because market partners send messages straight to the parser, not only through the upload button. Times are shown in German time with the zone ("02:30:00 CEST" and "02:30:00 CET" are two different instants on the fall-back night). An upload sends the file's bytes unchanged. EDIFACT files carry no charset, so the page labels them UTF-8 if they decode as UTF-8 and ISO 8859-1 (the UNOC character set) if not, and the parser decodes them.
 
 The live meter page connects to the SignalR hub with automatic reconnect (after 0, 2, 10 and 30 s). While it reconnects, an amber "Reconnecting…" banner keeps the last values on screen; after a reconnect the page asks the hub for its last 96 readings and takes that snapshot as the truth, so a restarted server (whose numbering starts again at 1) never mixes with the old readings. If reconnecting gives up, a red banner offers "Try again". The line is drawn without animation, since a new point every few seconds would otherwise redraw it constantly. The page takes the connection as a parameter, so tests drive it with a fake that pushes, drops and restores.
+
+The CO₂ page multiplies each month's energy by that month's grid factor in the BFF and shows the calculation in the table (energy × g/kWh = kg). The factors are synthetic, so a note saying so sits above the figures on every view, empty years included. For a PV feed-in location the same number is labelled "CO₂ avoided".

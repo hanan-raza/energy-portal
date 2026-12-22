@@ -15,6 +15,7 @@ import OverviewPage from './pages/OverviewPage.tsx'
 // Recharts is most of the bundle; pages without charts should not wait for it.
 const ConsumptionChartPage = lazy(() => import('./pages/ConsumptionChartPage.tsx'))
 const LiveMeterPage = lazy(() => import('./pages/LiveMeterPage.tsx'))
+const Co2Page = lazy(() => import('./pages/Co2Page.tsx'))
 
 export default function App() {
   return (
@@ -44,6 +45,14 @@ export default function App() {
           }
         />
         <Route path="market-locations/:maLoId/load-profile" element={<LoadProfilePage />} />
+        <Route
+          path="market-locations/:maLoId/co2"
+          element={
+            <Suspense fallback={<LoadingState label="Loading chart…" />}>
+              <Co2Page />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

@@ -14,8 +14,9 @@
 > - **EDIFACT inbox:** received MSCONS/UTILMD messages with type, sender and state, a message page with the raw segments next to their plain-language explanation, and an upload. Through the BFF from edifact-energy-parser (`/bff/messages`).
 > - **Live meter:** a simulated household smart meter. A background service pushes the next 15-minute value over SignalR every 5 s; the page draws the last 24 hours as a line chart, shows a "Reconnecting…" banner when the connection drops and fills the gap from the hub once it is back (`/hubs/live-meter`).
 > - **Consumption forecast:** an ML.NET SSA model trained on the last 13 weeks of complete days forecasts the next 7 days with a 95 % band, drawn as a dashed line and shaded band over the daily chart, with a card naming what it was trained on (`/bff/market-locations/{malo}/forecast`).
+> - **CO₂ estimate:** monthly kg CO₂ per market location from meter data × a **synthetic**, configurable grid emission factor per month, as a bar chart with the annual total in a summary card and a note on every view that the factors are not official data. For a PV feed-in location the figure is CO₂ avoided (`/bff/market-locations/{malo}/co2`).
 >
-> The CO₂ and tariff pages follow. The sections below describe the target.
+> The tariff advisor and the full Docker Compose stack follow. The sections below describe the target.
 
 ---
 
@@ -118,6 +119,7 @@ BFF endpoints for the pages:
 | `POST` | `/bff/messages` | Upload an EDIFACT file (`text/plain`, max 10 MB). The bytes and charset go to the parser unchanged, so an ISO 8859-1 UNOC file is decoded correctly. **201** with the new ID and state; a rejected message is a result (`state: Rejected` with `errors`), not an error. 400 for an empty or undecodable file |
 | `GET` | `/health` | Status of each backend service |
 | `GET` | `/bff/market-locations/{malo}/forecast?days=7` | Daily forecast (1–31 days) for the days after the last **complete** day of history, each with a lower and upper bound (95 %). Trained with ML.NET SSA on the last 91 complete days (gaps interpolated and counted in `filledDays`); results cached for an hour; the dev launch profile trains the two demo locations at start-up (`Forecast:WarmUp`). **422** with fewer than 31 complete days in the last 119 |
+| `GET` | `/bff/market-locations/{malo}/co2?from=&to=` | Monthly CO₂ for up to 366 days: per month the energy, the grid factor (g/kWh) applied, kg CO₂ (two decimals) and completeness, plus totals and `factorSource`. The factors are **synthetic** and set in `Co2:MonthlyFactors` (12 values, January first; anything else stops the start-up). For a `Generation` location the figure is CO₂ avoided |
 | SignalR | `/hubs/live-meter` | Live meter stream. The server calls `Reading(reading)` on every client once per `LiveMeter:Interval` (default `00:00:05`); a client calls `GetRecent()` for the last 96 readings (one day) on connect and after each reconnect. Each reading has a gap-free `sequence`, its interval in German time (`+01:00`/`+02:00`) and `energyKwh` |
 
 If a backend service is down or answers with an error, the BFF answers **502** with problem details naming the service. So the page can tell "this customer does not exist" (404) from "the billing engine is down" (502).
@@ -155,7 +157,7 @@ See [frontend/README.md](frontend/README.md) for the libraries and scripts.
 | Marktlokation (MaLo) | Market location | The point energy is billed for; its 11-digit ID ends in a check digit |
 | Einspeisung | Feed-in | Energy a generation location (e.g. a PV plant) delivers to the grid; charted as "Feed-in" |
 | Ersatzwert | Substitute value | A value filled in for a missing or rejected reading; the summary card shows how much of the period was measured |
-| CO₂-Emissionsfaktor | CO₂ emission factor | kgCO₂/kWh figure for the grid mix in a given period |
+| CO₂-Emissionsfaktor | CO₂ emission factor | g CO₂ per kWh of the grid mix in a given month. Synthetic in this portal; for feed-in, the CO₂ the grid avoided is estimated with the same average factor |
 | Prognose | Forecast | Predicted future consumption based on historical patterns |
 
 ---
@@ -186,6 +188,7 @@ Backend tests (no services or Docker needed):
   - Every value lies inside its band, the band is wider for a noisy history, the same history gives the same forecast, only the last 13 weeks count, nothing is negative (PV in winter) and values are at watt-hour resolution. Under 31 days is refused.
   - History: days are put in calendar order; missing or partly stored days inside are interpolated and counted; incomplete days at either end are dropped, so the forecast starts after the last complete day; gaps outside the training window are not counted.
   - Endpoint (fake clock, meter-data stub): forecasts 17–23 Dec after a history ending 16 Dec with a partial 17 Dec, asks for the right 119 days, weekend higher. Trained once and served from the cache for 59 minutes, retrained after 61. Warm-up trains configured locations at start-up (the next request needs no meter-data call), and a failed warm-up does not stop the portal. 30 days give 422 with the count; bad MaLo-ID or days 0/32 give 400 without a call; unknown 404; service down 502.
+- **CO₂ endpoint:** each month is its energy × that calendar month's factor (339.6 kWh × 430 g = 146.03 kg), with the total, completeness and synthetic source; it asks meter-data-service for `Month` buckets. A feed-in location keeps `Generation`. Configured factors replace the defaults, eleven factors stop the start-up, and the defaults are higher in winter than in summer. Bad MaLo-ID, reversed, missing or 367 days give 400 without a call; unknown 404; service down 502.
 - **Live meter (simulated H0 household):**
   - Readings are back-to-back quarter-hours in German time with their offset, numbered from 1. A German day has 92 of them on the spring-forward day, 100 on the fall-back day and 96 otherwise.
   - Values are positive, at watt-hour resolution, reproducible with a seed, peak in the evening, and add up to 3,000–4,000 kWh a year.
@@ -251,6 +254,7 @@ Frontend tests (`fetch` stubbed, real router and React Query):
 - **Live meter page** (SignalR connection replaced by a fake): the chart and table fill with the hub's day at once, with the latest quarter-hour ("22 Dec 2026, 18:15–18:30 CET"), its average power and the 24-hour total. A pushed reading is added and the oldest dropped. A dropped connection shows "Reconnecting…" and, once back, the readings missed meanwhile. After a server restart the hub's snapshot replaces the old readings instead of mixing with them, and a reading pushed before the snapshot answer is kept. If the hub cannot be reached, "Try again" connects anew; if reconnecting gives up, the last values stay on screen. Leaving the page closes the connection.
 - **Live readings window:** duplicates count once, order follows the sequence, only the newest 96 stay.
 - **Consumption forecast on the page:** the card names the forecast days, the expected total and the training days (with interpolated days); the daily chart gets a legend and the table a "Forecast" column with each day's range. When another month is shown, "Show December 2026" jumps to it. A 422 is a sentence ("No forecast: …"), not an alert, and the chart stays. The monthly view asks for no forecast.
+- **CO₂ page:** the annual estimate in kg (and tonnes from one tonne on), the energy and average factor behind it, and a note when the year is incomplete. All 12 months are in the table with energy, factor and CO₂ ("No values" for empty months, the share for partial ones, hollow bars in the chart). The synthetic-factor note is on screen even for an empty year. A feed-in location is "CO₂ avoided". Paging by year asks for the right dates, and the tabs keep the month. 404 and 502 states.
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
