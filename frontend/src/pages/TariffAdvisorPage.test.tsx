@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TariffAdvice } from '../features/tariffs/api.ts'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import TariffAdvisorPage from './TariffAdvisorPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const customerId = 'd9fe446e-968b-4074-4081-08df4aeb663d'
 const apiPath = `/bff/customers/${customerId}/tariff-advice`
@@ -79,7 +80,7 @@ describe('TariffAdvisorPage', () => {
     const rows = within(screen.getByRole('table', { name: 'Comparison per contract' })).getAllByRole('row').slice(1)
     expect(rows[0]).toHaveTextContent('V-63a82c1 Nov 2026 – 30 Nov 2026287.4 kWh€118.40€104.17Dynamic, by €14.23')
     expect(screen.getByText(/synthetic day-ahead prices for demonstration/)).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: '← Erika Mustermann' })).toHaveAttribute('href', `/customers/${customerId}`)
+    expect(await screen.findByRole('link', { name: 'Erika Mustermann' })).toHaveAttribute('href', `/customers/${customerId}`)
     expect(lastQuery(fetchMock)).toEqual(['2026-11-01', '2026-11-30'])
   })
 
@@ -186,5 +187,13 @@ describe('TariffAdvisorPage', () => {
     stubFetch({ [apiPath]: { status: 502, body: { title: 'A backend service is unavailable', detail: 'energy-billing-engine is not reachable.' } } })
     renderPage(<TariffAdvisorPage />, page())
     expect(await screen.findByRole('alert')).toHaveTextContent('A backend service is unavailable')
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ [apiPath]: { body: november }, [contractsPath]: { body: contracts } })
+    const { container } = renderPage(<TariffAdvisorPage />, page())
+    await screen.findByText('Dynamic tariff would have saved you €14.23 this period')
+
+    await expectNoAxeViolations(container)
   })
 })

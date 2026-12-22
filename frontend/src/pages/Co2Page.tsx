@@ -27,7 +27,7 @@ export default function Co2Page() {
   return (
     <section className="space-y-6">
       <Link to="/customers" className="text-sm font-medium text-teal-700 hover:underline">
-        ← Customers
+        <span aria-hidden="true">←</span> Customers
       </Link>
 
       <MarketLocationHeader maLoId={maLoId} title={avoided ? 'CO₂ avoided' : 'CO₂ estimate'} month={month} />
@@ -42,7 +42,7 @@ export default function Co2Page() {
       </div>
 
       {isPending ? (
-        <LoadingState label="Loading CO₂ estimate…" />
+        <LoadingState label="Loading CO₂ estimate…" shape="chart" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <MarketLocationNotFound maLoId={maLoId} />
       ) : error ? (

@@ -6,21 +6,23 @@ import { ErrorState, LoadingState } from '../components/QueryStates.tsx'
 import { downloadInvoicePdf, typeLabel, useExplanation, useInvoice, type InvoiceDetail } from '../features/invoices/api.ts'
 import { ApiError } from '../lib/api.ts'
 import { formatDay, formatMoney, formatValue } from '../lib/format.ts'
+import { TableScroll } from '../components/TableScroll.tsx'
 
 export default function InvoiceDetailPage() {
   const { id = '' } = useParams()
   // The list passes its URL along, so "back" returns to the customer's invoices; opened directly, it goes to customers.
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/customers'
+  const from = (useLocation().state as { from?: string } | null)?.from
   const { data, error, isPending, refetch } = useInvoice(id)
 
   return (
     <section className="space-y-6">
-      <Link to={from} className="text-sm font-medium text-teal-700 hover:underline">
-        ← Back
+      {/* A link named "Back" says nothing out of context (a screen reader's list of links), so it names its target. */}
+      <Link to={from ?? '/customers'} className="text-sm font-medium text-teal-700 hover:underline">
+        <span aria-hidden="true">←</span> {from ? 'Back to invoices' : 'Back to customers'}
       </Link>
 
       {isPending ? (
-        <LoadingState label="Loading invoice…" />
+        <LoadingState label="Loading invoice…" shape="detail" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-6">
           <h1 className="text-xl font-semibold">Invoice not found</h1>
@@ -110,7 +112,7 @@ function Totals({ invoice }: { invoice: InvoiceDetail }) {
 
 function Lines({ invoice }: { invoice: InvoiceDetail }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <TableScroll label="Invoice lines">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
         <caption className="sr-only">Invoice lines</caption>
         <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -138,7 +140,7 @@ function Lines({ invoice }: { invoice: InvoiceDetail }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 
@@ -149,7 +151,7 @@ function Explanation({ id }: { id: string }) {
       <h2 id="explain-heading" className="text-lg font-semibold">Explain my bill</h2>
       <p className="mb-4 mt-1 text-sm text-slate-600">Every amount, broken down to the prices, readings and days it was calculated from.</p>
       {isPending ? (
-        <LoadingState label="Loading calculation…" />
+        <LoadingState label="Loading calculation…" shape="table" />
       ) : error instanceof ApiError && error.status === 409 ? (
         <p className="text-slate-600">{error.message}</p>
       ) : error ? (

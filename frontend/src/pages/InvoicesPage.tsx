@@ -4,6 +4,7 @@ import { ErrorState, LoadingState } from '../components/QueryStates.tsx'
 import { typeLabel, useCustomerInvoices, type InvoiceRow } from '../features/invoices/api.ts'
 import { ApiError } from '../lib/api.ts'
 import { formatDay, formatMoney } from '../lib/format.ts'
+import { TableScroll } from '../components/TableScroll.tsx'
 
 export default function InvoicesPage() {
   const { id = '' } = useParams()
@@ -12,7 +13,7 @@ export default function InvoicesPage() {
   return (
     <section className="space-y-6">
       <Link to={`/customers/${id}`} className="text-sm font-medium text-teal-700 hover:underline">
-        ← Customer
+        <span aria-hidden="true">←</span> Customer details
       </Link>
 
       {isPending ? (
@@ -45,7 +46,7 @@ function InvoiceTable({ invoices, customerId }: { invoices: InvoiceRow[]; custom
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <TableScroll label="Invoices and credit notes">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
         <caption className="sr-only">Invoices and credit notes, newest billing period first</caption>
         <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -90,6 +91,6 @@ function InvoiceTable({ invoices, customerId }: { invoices: InvoiceRow[]; custom
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

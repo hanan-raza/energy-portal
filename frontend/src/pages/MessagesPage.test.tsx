@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { charsetOf } from '../features/messages/api.ts'
 import { renderPage, stubFetch, type StubRoute } from '../test/render.tsx'
 import MessagesPage from './MessagesPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const processed = {
   id: 'm2', receivedAt: '2026-10-25T01:30:00Z', state: 'Processed', messageTypes: ['MSCONS'],
@@ -80,5 +81,13 @@ describe('charsetOf', () => {
     // "ß" as the single Latin-1 byte 0xDF, which is never valid UTF-8 on its own.
     expect(charsetOf(Uint8Array.from([0x47, 0x72, 0x6f, 0xdf]))).toBe('iso-8859-1')
     expect(charsetOf(new TextEncoder().encode("UNB+UNOA:3'"))).toBe('utf-8')
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ '/bff/messages': { body: [processed, rejected] } })
+    const { container } = renderPage(<MessagesPage />, page)
+    await screen.findByRole('table')
+
+    await expectNoAxeViolations(container)
   })
 })

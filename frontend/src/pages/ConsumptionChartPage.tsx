@@ -54,7 +54,7 @@ export default function ConsumptionChartPage() {
   return (
     <section className="space-y-6">
       <Link to="/customers" className="text-sm font-medium text-teal-700 hover:underline">
-        ← Customers
+        <span aria-hidden="true">←</span> Customers
       </Link>
 
       <MarketLocationHeader maLoId={maLoId} title={feedIn ? 'Feed-in' : 'Consumption'} month={month} />
@@ -85,7 +85,7 @@ export default function ConsumptionChartPage() {
       </div>
 
       {isPending ? (
-        <LoadingState label="Loading consumption…" />
+        <LoadingState label="Loading consumption…" shape="chart" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <MarketLocationNotFound maLoId={maLoId} />
       ) : error ? (

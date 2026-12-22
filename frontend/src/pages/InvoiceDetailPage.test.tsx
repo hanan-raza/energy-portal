@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import InvoiceDetailPage from './InvoiceDetailPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const invoice = {
   id: 'i1',
@@ -188,5 +189,13 @@ describe('InvoiceDetailPage', () => {
     renderPage(<InvoiceDetailPage />, page)
 
     expect(await screen.findByRole('heading', { name: 'Invoice not found' })).toBeInTheDocument()
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ '/bff/invoices/i1': { body: invoice }, '/bff/invoices/i1/explain': { body: tree } })
+    const { container } = renderPage(<InvoiceDetailPage />, page)
+    await screen.findByRole('list', { name: 'How the total was calculated' })
+
+    await expectNoAxeViolations(container)
   })
 })

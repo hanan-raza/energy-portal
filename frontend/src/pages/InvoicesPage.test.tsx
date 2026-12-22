@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import InvoicesPage from './InvoicesPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const body = {
   customer: { id: 'c1', customerNumber: 'K-1001', name: 'Jürgen Groß' },
@@ -53,5 +54,13 @@ describe('InvoicesPage', () => {
     stubFetch({ '/bff/customers/c1/invoices': { status: 502, body: { title: 'A backend service is unavailable', detail: 'energy-billing-engine is not reachable.' } } })
     renderPage(<InvoicesPage />, page)
     expect(await screen.findByRole('alert')).toHaveTextContent('energy-billing-engine is not reachable.')
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ '/bff/customers/c1/invoices': { body } })
+    const { container } = renderPage(<InvoicesPage />, page)
+    await screen.findByRole('table')
+
+    await expectNoAxeViolations(container)
   })
 })

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import ConsumptionChartPage from './ConsumptionChartPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const apiPath = '/bff/market-locations/51238696781/consumption'
 
@@ -223,5 +224,13 @@ describe('ConsumptionChartPage forecast', () => {
     await screen.findByText('17.3 kWh')
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/forecast'))).toBe(false)
     expect(screen.queryByText(/^Forecast ·/)).not.toBeInTheDocument()
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ [apiPath]: { body: march } })
+    const { container } = renderPage(<ConsumptionChartPage />, page())
+    await screen.findByText('17.3 kWh')
+
+    await expectNoAxeViolations(container)
   })
 })

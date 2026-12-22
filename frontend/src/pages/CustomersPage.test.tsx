@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import CustomersPage from './CustomersPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const customers = [
   {
@@ -65,5 +66,15 @@ describe('CustomersPage', () => {
 
     expect(await screen.findByText('No customers yet.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ '/bff/customers': { body: customers } })
+    const { container } = renderPage(<CustomersPage />)
+    await screen.findByRole('link', { name: 'Jürgen Groß' })
+
+    await expectNoAxeViolations(container)
+    // The table frame scrolls sideways on a narrow screen, so the keyboard must be able to focus it.
+    expect(screen.getByRole('region', { name: 'Customers' })).toHaveAttribute('tabindex', '0')
   })
 })

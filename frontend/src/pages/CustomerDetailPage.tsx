@@ -3,6 +3,7 @@ import { ErrorState, LoadingState } from '../components/QueryStates.tsx'
 import { useCustomerContracts, type ContractRow } from '../features/customers/api.ts'
 import { ApiError } from '../lib/api.ts'
 import { formatDay } from '../lib/format.ts'
+import { TableScroll } from '../components/TableScroll.tsx'
 
 export default function CustomerDetailPage() {
   const { id = '' } = useParams()
@@ -11,7 +12,7 @@ export default function CustomerDetailPage() {
   return (
     <section className="space-y-6">
       <Link to="/customers" className="text-sm font-medium text-teal-700 hover:underline">
-        ← All customers
+        <span aria-hidden="true">←</span> All customers
       </Link>
 
       {isPending ? (
@@ -35,13 +36,13 @@ export default function CustomerDetailPage() {
                 to={`/customers/${data.customer.id}/tariff-advice`}
                 className="rounded-md px-3 py-1.5 text-sm font-medium text-teal-700 ring-1 ring-slate-200 hover:bg-slate-100"
               >
-                Tariff advisor →
+                Tariff advisor <span aria-hidden="true">→</span>
               </Link>
               <Link
                 to={`/customers/${data.customer.id}/invoices`}
                 className="rounded-md px-3 py-1.5 text-sm font-medium text-teal-700 ring-1 ring-slate-200 hover:bg-slate-100"
               >
-                Invoices →
+                Invoices <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>
@@ -58,7 +59,7 @@ function ContractTable({ contracts }: { contracts: ContractRow[] }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <TableScroll label="Supply contracts">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
         <caption className="sr-only">Supply contracts</caption>
         <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -109,6 +110,6 @@ function ContractTable({ contracts }: { contracts: ContractRow[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

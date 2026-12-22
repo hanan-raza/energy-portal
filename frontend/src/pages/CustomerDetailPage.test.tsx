@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import CustomerDetailPage from './CustomerDetailPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const detail = {
   customer: { id: 'c1', customerNumber: 'K-1001', name: 'Jürgen Groß' },
@@ -76,5 +77,13 @@ describe('CustomerDetailPage', () => {
     renderPage(<CustomerDetailPage />, page)
 
     expect(await screen.findByText('No contracts yet.')).toBeInTheDocument()
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ '/bff/customers/c1/contracts': { body: detail } })
+    const { container } = renderPage(<CustomerDetailPage />, page)
+    await screen.findByRole('heading', { name: 'Jürgen Groß' })
+
+    await expectNoAxeViolations(container)
   })
 })

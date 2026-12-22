@@ -67,7 +67,7 @@ export default function LiveMeterPage({ createConnection = createLiveConnection 
       )}
 
       {latest === undefined ? (
-        status === 'connecting' && <LoadingState label="Connecting to the live meter…" />
+        status === 'connecting' && <LoadingState label="Connecting to the live meter…" shape="chart" />
       ) : (
         <>
           <Summary readings={readings} latest={latest} />

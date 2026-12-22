@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import Co2Page from './Co2Page.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const apiPath = '/bff/market-locations/51238696781/co2'
 
@@ -100,5 +101,13 @@ describe('Co2Page', () => {
     stubFetch({ [apiPath]: { status: 502, body: { title: 'A backend service is unavailable', detail: 'meter-data-service is not reachable.' } } })
     renderPage(<Co2Page />, page())
     expect(await screen.findByRole('alert')).toHaveTextContent('meter-data-service is not reachable.')
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ [apiPath]: { body: year2026 } })
+    const { container } = renderPage(<Co2Page />, page())
+    await screen.findByText('330.1 kg CO₂')
+
+    await expectNoAxeViolations(container)
   })
 })

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import type { CalculationNode } from '../features/invoices/api.ts'
 import { formatValue } from '../lib/format.ts'
 
@@ -12,6 +12,7 @@ export function CalculationTree({ root }: { root: CalculationNode }) {
   // Changing the mode remounts the tree, so every node takes the new default without each one being controlled.
   const [mode, setMode] = useState<{ mode: Mode; version: number }>({ mode: 'default', version: 0 })
   const set = (next: Mode) => setMode((m) => ({ mode: next, version: m.version + 1 }))
+  const keysId = useId()
 
   return (
     <div>
@@ -23,11 +24,75 @@ export function CalculationTree({ root }: { root: CalculationNode }) {
           Collapse all
         </button>
       </div>
-      <ul key={mode.version} aria-label="How the total was calculated" className="text-sm">
+      <p id={keysId} className="mb-2 text-xs text-slate-500">
+        Keyboard: ↑ and ↓ move between steps, → opens a step, ← closes it or goes to the step above.
+      </p>
+      <ul
+        key={mode.version}
+        aria-label="How the total was calculated"
+        aria-describedby={keysId}
+        className="text-sm"
+        onKeyDown={moveFocus}
+      >
         <TreeNode node={root} depth={0} mode={mode.mode} />
       </ul>
     </div>
   )
+}
+
+/**
+ * Arrow keys as in a file tree, on top of the disclosure buttons (which Tab still reaches one by one): a deep bill
+ * has dozens of steps, and walking them with Tab alone is slow.
+ */
+function moveFocus(event: KeyboardEvent<HTMLUListElement>) {
+  const current = event.target
+  if (!(current instanceof HTMLButtonElement) || !current.hasAttribute('aria-expanded')) {
+    return
+  }
+  // Only steps that are on screen: a closed step's inputs are not rendered, so they are never in this list.
+  const steps = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+  const index = steps.indexOf(current)
+  const open = current.getAttribute('aria-expanded') === 'true'
+  const children = document.getElementById(current.getAttribute('aria-controls') ?? '')
+  const parent = current.closest('li')?.parentElement?.closest('li')?.querySelector<HTMLButtonElement>(':scope > button')
+
+  let next: HTMLButtonElement | null | undefined
+  switch (event.key) {
+    case 'ArrowDown':
+      next = steps[index + 1]
+      break
+    case 'ArrowUp':
+      next = steps[index - 1]
+      break
+    case 'Home':
+      next = steps[0]
+      break
+    case 'End':
+      next = steps.at(-1)
+      break
+    case 'ArrowRight':
+      if (!open) {
+        current.click()
+        event.preventDefault()
+        return
+      }
+      next = children?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+      break
+    case 'ArrowLeft':
+      if (open) {
+        current.click()
+        event.preventDefault()
+        return
+      }
+      next = parent
+      break
+    default:
+      return
+  }
+
+  // The key is ours even at the first or last step, so the page does not scroll instead.
+  event.preventDefault()
+  next?.focus()
 }
 
 function TreeNode({ node, depth, mode }: { node: CalculationNode; depth: number; mode: Mode }) {

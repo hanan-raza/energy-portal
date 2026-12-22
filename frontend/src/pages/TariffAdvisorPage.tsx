@@ -15,6 +15,7 @@ import {
 import { reasonText, recommendationText } from '../features/tariffs/recommendation.ts'
 import { ApiError } from '../lib/api.ts'
 import { formatDay, formatKwh, formatMoney } from '../lib/format.ts'
+import { TableScroll } from '../components/TableScroll.tsx'
 
 export default function TariffAdvisorPage() {
   const { id = '' } = useParams()
@@ -30,7 +31,7 @@ export default function TariffAdvisorPage() {
   return (
     <section className="space-y-6">
       <Link to={`/customers/${id}`} className="text-sm font-medium text-teal-700 hover:underline">
-        ← {customer ? customer.name : 'Customer'}
+        <span aria-hidden="true">←</span> {customer ? customer.name : 'Customer'}
       </Link>
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -52,7 +53,7 @@ export default function TariffAdvisorPage() {
       </div>
 
       {isPending ? (
-        <LoadingState label="Comparing tariffs…" />
+        <LoadingState label="Comparing tariffs…" shape="cards" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <Notice title="Customer not found">The billing engine has no customer with this key.</Notice>
       ) : error instanceof ApiError && error.status === 422 ? (
@@ -134,7 +135,7 @@ function fixedTariffNames(advice: TariffAdvice): string {
 
 function ContractTable({ advice }: { advice: TariffAdvice }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <TableScroll label="Comparison per contract">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
         <caption className="sr-only">Comparison per contract</caption>
         <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -153,7 +154,7 @@ function ContractTable({ advice }: { advice: TariffAdvice }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }
 

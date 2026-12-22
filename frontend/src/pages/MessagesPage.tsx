@@ -4,6 +4,7 @@ import { MessageStateBadge } from '../components/MessageStateBadge.tsx'
 import { ErrorState, LoadingState } from '../components/QueryStates.tsx'
 import { useMessages, useUploadMessage, type MessageRow, type UploadResult } from '../features/messages/api.ts'
 import { formatGermanTime } from '../lib/format.ts'
+import { TableScroll } from '../components/TableScroll.tsx'
 
 export default function MessagesPage() {
   const { data, error, isPending, refetch } = useMessages()
@@ -76,7 +77,7 @@ function UploadOutcome({ result }: { result: UploadResult }) {
 
 function MessageTable({ messages }: { messages: MessageRow[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+    <TableScroll label="Received messages">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
         <caption className="sr-only">Received messages, newest first</caption>
         <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -117,6 +118,6 @@ function MessageTable({ messages }: { messages: MessageRow[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableScroll>
   )
 }

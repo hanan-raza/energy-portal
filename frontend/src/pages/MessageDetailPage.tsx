@@ -12,11 +12,11 @@ export default function MessageDetailPage() {
   return (
     <section className="space-y-6">
       <Link to="/messages" className="text-sm font-medium text-teal-700 hover:underline">
-        ← Inbox
+        <span aria-hidden="true">←</span> Inbox
       </Link>
 
       {isPending ? (
-        <LoadingState label="Loading message…" />
+        <LoadingState label="Loading message…" shape="detail" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-6">
           <h1 className="text-xl font-semibold">Message not found</h1>

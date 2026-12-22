@@ -262,6 +262,7 @@ Frontend tests (`fetch` stubbed, real router and React Query):
 - **Consumption forecast on the page:** the card names the forecast days, the expected total and the training days (with interpolated days); the daily chart gets a legend and the table a "Forecast" column with each day's range. When another month is shown, "Show December 2026" jumps to it. A 422 is a sentence ("No forecast: …"), not an alert, and the chart stays. The monthly view asks for no forecast.
 - **CO₂ page:** the annual estimate in kg (and tonnes from one tonne on), the energy and average factor behind it, and a note when the year is incomplete. All 12 months are in the table with energy, factor and CO₂ ("No values" for empty months, the share for partial ones, hollow bars in the chart). The synthetic-factor note is on screen even for an empty year. A feed-in location is "CO₂ avoided". Paging by year asks for the right dates, and the tabs keep the month. 404 and 502 states.
 - **Tariff advisor page:** the sentence for each verdict ("would have saved you €14.23", "protected you from €6.45 extra cost", "would have cost the same"), with the percentage, and no switch advised for a difference under 3 %. Both totals side by side with a text "Cheaper" badge (not colour alone) on the cheaper one, the table per contract, and the synthetic-prices note. It opens on the last complete German month; "Year" compares the current year only up to the end of that month; paging and switching ask for the right dates. A 422 shows the billing engine's reason as a sentence, not an alert; 503, 404 and 502 each get their own message.
+- **Accessibility:** axe-core runs on every page with realistic data (customers, contracts, invoices, invoice with its tree, messages, message detail, consumption, load profile, CO₂, tariff advisor, layout) and must find nothing; it found unnamed hour headers in the heat-map, now fixed. The skip link is the first Tab stop and moves focus to `main`. Wide tables are focusable regions. The invoice tree moves with ↑/↓/Home/End, opens and enters with →, closes and goes up with ←, and skips the inputs of closed steps. The loading skeleton announces its label and hides its blocks from screen readers.
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
   - "Monthly" switches to the year's 12 months. A month with missing values shows its share ("52.15 % of values") and the "Hollow" note.
@@ -290,7 +291,7 @@ See `docs/adr/` for Architecture Decision Records:
 ## Roadmap / Next Steps
 
 - A dedicated `/health` endpoint in each backend service, so the portal checks readiness (database reachable) instead of "the process answers HTTP"
-- Accessibility audit (WCAG 2.1 AA)
+- A full WCAG 2.1 AA audit with a screen reader and contrast checks in the browser (automated axe checks run in the tests already)
 - Dark mode
 - Export consumption data as CSV
 

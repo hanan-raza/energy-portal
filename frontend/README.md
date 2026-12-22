@@ -25,6 +25,14 @@ Layout:
 - `src/components`: the shared layout and the loading and error states.
 - `src/lib`: the fetch helper (`ApiError` carries the problem details), date, energy and period helpers (months in German time), and the query client.
 
+Accessibility:
+- A "Skip to main content" link is the first Tab stop on every page, and every control shows the same teal focus ring (`:focus-visible`, so mouse clicks don't).
+- Tables that may scroll sideways sit in a named, focusable region (`TableScroll`), so the keyboard can reach columns off-screen.
+- The "explain my bill" tree keeps its disclosure buttons for Tab, and adds arrow keys like a file tree: ↑/↓ between steps, → opens or enters, ← closes or goes up, Home/End. A hint under the buttons says so.
+- Decorative arrows in link texts are hidden from screen readers, and "Back" links name their target.
+- While data loads, each page shows a grey skeleton in its own shape (table, chart, detail, cards) with the label as a status message. The pulse is off for readers who asked for reduced motion.
+- Every page test also runs [axe-core](https://github.com/dequelabs/axe-core) on the rendered page and fails on any violation. Colour contrast is checked on screenshots instead, because jsdom does not paint.
+
 The chart pages (consumption, live meter, CO₂) are loaded with `React.lazy`: Recharts is the largest library, so pages without charts load without it.
 
 Charts have one series in one colour, `#0d9488` (teal-600), which passes the contrast and lightness checks on the white card. Hollow bars and points mark days or months with missing values. Each chart has a "Show values as a table" view for screen readers and for exact numbers.

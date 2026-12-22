@@ -38,7 +38,7 @@ export default function LoadProfilePage() {
   return (
     <section className="space-y-6">
       <Link to="/customers" className="text-sm font-medium text-teal-700 hover:underline">
-        ← Customers
+        <span aria-hidden="true">←</span> Customers
       </Link>
 
       <MarketLocationHeader maLoId={maLoId} title={feedIn ? 'Feed-in' : 'Consumption'} month={month} />
@@ -53,7 +53,7 @@ export default function LoadProfilePage() {
       </div>
 
       {isPending ? (
-        <LoadingState label="Loading load profile…" />
+        <LoadingState label="Loading load profile…" shape="chart" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <MarketLocationNotFound maLoId={maLoId} />
       ) : error ? (
@@ -93,16 +93,21 @@ function HeatMap({ rows, title }: { rows: DayRow[]; title: string }) {
 
       <Legend />
 
-      <div className="mt-4 overflow-x-auto" onMouseLeave={() => setHovered(null)}>
+      {/* Focusable and named: on a narrow screen the 24 hour columns scroll, and the keyboard must reach them. */}
+      <div role="region" aria-label="Heat-map" tabIndex={0} className="mt-4 overflow-x-auto" onMouseLeave={() => setHovered(null)}>
         {/* A real table: rows are days, columns hours, and every cell has a label, so a screen reader can walk it. */}
         <table className="w-full border-separate border-spacing-[2px] text-xs">
           <caption className="sr-only">{title}: energy per hour; colour shows the hour against the median hour.</caption>
           <thead>
             <tr>
-              <th scope="col" className="w-20" />
+              <th scope="col" className="w-20">
+                <span className="sr-only">Day</span>
+              </th>
+              {/* Every third hour is printed; every header still has its text, so table navigation reads it. */}
               {Array.from({ length: 24 }, (_, hour) => (
-                <th key={hour} scope="col" className="font-normal text-slate-500 tabular-nums" aria-label={slotLabel(hour)}>
-                  {hour % 3 === 0 ? hour : ''}
+                <th key={hour} scope="col" className="font-normal text-slate-500 tabular-nums">
+                  {hour % 3 === 0 && <span aria-hidden="true">{hour}</span>}
+                  <span className="sr-only">{slotLabel(hour)}</span>
                 </th>
               ))}
             </tr>

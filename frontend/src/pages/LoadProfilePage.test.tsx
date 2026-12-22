@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import LoadProfilePage from './LoadProfilePage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const apiPath = '/bff/market-locations/51238696781/load-profile'
 
@@ -94,5 +95,13 @@ describe('LoadProfilePage', () => {
     stubFetch({ [apiPath]: { status: 502, body: { title: 'A backend service is unavailable', detail: 'meter-data-service is not reachable.' } } })
     renderPage(<LoadProfilePage />, page())
     expect(await screen.findByRole('alert')).toHaveTextContent('meter-data-service is not reachable.')
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ [apiPath]: { body: october } })
+    const { container } = renderPage(<LoadProfilePage />, page())
+    await screen.findByRole('table', { name: /Load profile, October 2026/ })
+
+    await expectNoAxeViolations(container)
   })
 })

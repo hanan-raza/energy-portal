@@ -3,3 +3,9 @@
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+/* One visible focus ring for every control: keyboard users must always see where they are. Mouse clicks don't show it. */
+:focus-visible {
+  outline: 2px solid var(--color-teal-600);
+  outline-offset: 2px;
+}

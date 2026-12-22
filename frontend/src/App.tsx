@@ -33,7 +33,7 @@ export default function App() {
         <Route
           path="live"
           element={
-            <Suspense fallback={<LoadingState label="Loading chart…" />}>
+            <Suspense fallback={<LoadingState label="Loading chart…" shape="chart" />}>
               <LiveMeterPage />
             </Suspense>
           }
@@ -41,7 +41,7 @@ export default function App() {
         <Route
           path="market-locations/:maLoId/consumption"
           element={
-            <Suspense fallback={<LoadingState label="Loading chart…" />}>
+            <Suspense fallback={<LoadingState label="Loading chart…" shape="chart" />}>
               <ConsumptionChartPage />
             </Suspense>
           }
@@ -50,7 +50,7 @@ export default function App() {
         <Route
           path="market-locations/:maLoId/co2"
           element={
-            <Suspense fallback={<LoadingState label="Loading chart…" />}>
+            <Suspense fallback={<LoadingState label="Loading chart…" shape="chart" />}>
               <Co2Page />
             </Suspense>
           }

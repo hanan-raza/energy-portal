@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderPage, stubFetch } from '../test/render.tsx'
 import MessageDetailPage from './MessageDetailPage.tsx'
+import { expectNoAxeViolations } from '../test/axe.ts'
 
 const content = "UNB+UNOC:3+9900000000003:500+9900000000010:500+261025:0130+REF1'\nUNH+1+MSCONS:D:04B:UN:2.4c'\nQTY+220:-1:KWH'"
 
@@ -76,5 +77,13 @@ describe('MessageDetailPage', () => {
     renderPage(<MessageDetailPage />, page)
 
     expect(await screen.findByRole('heading', { name: 'Message not found' })).toBeInTheDocument()
+  })
+
+  it('has no accessibility violations axe can find', async () => {
+    stubFetch({ '/bff/messages/m1': { body: message } })
+    const { container } = renderPage(<MessageDetailPage />, page)
+    await screen.findByRole('heading', { level: 1 })
+
+    await expectNoAxeViolations(container)
   })
 })
