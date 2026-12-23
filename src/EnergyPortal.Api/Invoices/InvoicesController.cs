@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Customers;
 using EnergyPortal.Api.Upstreams;
 using Microsoft.AspNetCore.Mvc;
@@ -13,6 +14,7 @@ public sealed class InvoicesController(BillingEngineClient billing) : Controller
     /// <response code="404">The billing engine does not know the customer.</response>
     /// <response code="502">The billing engine is unavailable.</response>
     [HttpGet("bff/customers/{id:guid}/invoices")]
+    [OwnDataOnly(OwnedResource.Customer, "id")]
     [ProducesResponseType<CustomerInvoices>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
@@ -38,6 +40,7 @@ public sealed class InvoicesController(BillingEngineClient billing) : Controller
     /// <response code="404">No invoice with this key.</response>
     /// <response code="502">The billing engine is unavailable.</response>
     [HttpGet("bff/invoices/{id:guid}")]
+    [OwnDataOnly(OwnedResource.Invoice, "id")]
     [ProducesResponseType<InvoiceDetail>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
@@ -52,6 +55,7 @@ public sealed class InvoicesController(BillingEngineClient billing) : Controller
     /// <response code="409">The invoice has no recorded calculation (created before trees were stored).</response>
     /// <response code="502">The billing engine is unavailable.</response>
     [HttpGet("bff/invoices/{id:guid}/explain")]
+    [OwnDataOnly(OwnedResource.Invoice, "id")]
     [ProducesResponseType<CalculationNode>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -76,6 +80,7 @@ public sealed class InvoicesController(BillingEngineClient billing) : Controller
     /// <response code="409">The invoice is not complete and cannot be printed.</response>
     /// <response code="502">The billing engine is unavailable.</response>
     [HttpGet("bff/invoices/{id:guid}/pdf")]
+    [OwnDataOnly(OwnedResource.Invoice, "id")]
     [Produces("application/pdf", "application/problem+json")]
     [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "application/pdf")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

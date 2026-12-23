@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Co2;
 using EnergyPortal.Api.Upstreams;
 using EnergyPortal.Tests.Unit.Upstreams;
@@ -133,7 +134,7 @@ public sealed class Co2EndpointTests
     }
 
     private static WebApplicationFactory<Program> Portal(StubHandler meterData, decimal[]? factors = null, string? source = null) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:MeterData", "http://meter-data.test/");
             host.UseSetting("Services:EdifactParser", "http://edifact.test/");

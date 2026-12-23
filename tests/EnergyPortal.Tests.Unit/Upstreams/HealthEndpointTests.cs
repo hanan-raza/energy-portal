@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Health;
 using EnergyPortal.Api.Live;
 using EnergyPortal.Api.Upstreams;
@@ -88,7 +89,7 @@ public sealed class HealthEndpointTests
     }
 
     private static WebApplicationFactory<Program> Portal(StubHandler meterData, StubHandler edifact, StubHandler billing) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:MeterData", "http://meter-data.test/");
             host.UseSetting("Services:EdifactParser", "http://edifact.test/");

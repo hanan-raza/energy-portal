@@ -1,11 +1,15 @@
 using System.Net.Http.Headers;
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Upstreams;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnergyPortal.Api.Messages;
 
 /// <summary>The EDIFACT message inbox: received market messages, their state and explanation, and uploads.</summary>
 [ApiController]
+// Market communication with other companies is back-office work; customers never see it.
+[Authorize(Roles = PortalUser.StaffRole)]
 public sealed class MessagesController(EdifactParserClient parser) : ControllerBase
 {
     /// <summary>Largest upload accepted. A month of 15-minute values for 100 metering points is well under 2 MB.</summary>

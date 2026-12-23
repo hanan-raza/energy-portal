@@ -1,4 +1,6 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Upstreams;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnergyPortal.Api.Customers;
@@ -10,8 +12,10 @@ public sealed class CustomersController(BillingEngineClient billing) : Controlle
 {
     /// <summary>All customers for the customer table.</summary>
     /// <response code="200">One row per customer, ordered by name.</response>
+    /// <response code="403">The user is a customer; the list is for staff.</response>
     /// <response code="502">The billing engine is unavailable.</response>
     [HttpGet]
+    [Authorize(Roles = PortalUser.StaffRole)]
     [ProducesResponseType<IReadOnlyList<CustomerRow>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]
     public async Task<IReadOnlyList<CustomerRow>> List(CancellationToken cancellationToken)
@@ -25,6 +29,7 @@ public sealed class CustomersController(BillingEngineClient billing) : Controlle
     /// <response code="404">The billing engine does not know the customer.</response>
     /// <response code="502">The billing engine is unavailable.</response>
     [HttpGet("{id:guid}/contracts")]
+    [OwnDataOnly(OwnedResource.Customer, "id")]
     [ProducesResponseType<CustomerContracts>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway)]

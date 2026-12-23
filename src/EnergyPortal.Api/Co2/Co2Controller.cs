@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Consumption;
 using EnergyPortal.Api.Upstreams;
 using Microsoft.AspNetCore.Mvc;
@@ -8,6 +9,7 @@ namespace EnergyPortal.Api.Co2;
 /// <summary>CO₂ estimate of a market location (Marktlokation, MaLo): monthly energy from meter-data-service × a grid factor.</summary>
 [ApiController]
 [Route("bff/market-locations/{maLoId}/co2")]
+[OwnDataOnly(OwnedResource.MarketLocation, "maLoId")]
 public sealed class Co2Controller(MeterDataClient meterData, EmissionFactorService factors) : ControllerBase
 {
     /// <summary>Monthly kg CO₂ for German calendar months.</summary>

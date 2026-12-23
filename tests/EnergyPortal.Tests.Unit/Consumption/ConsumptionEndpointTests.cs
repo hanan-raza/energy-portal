@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Consumption;
 using EnergyPortal.Api.Upstreams;
 using EnergyPortal.Tests.Unit.Upstreams;
@@ -156,7 +157,7 @@ public sealed class ConsumptionEndpointTests
     }
 
     private static WebApplicationFactory<Program> Portal(StubHandler meterData) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:MeterData", "http://meter-data.test/");
             host.ConfigureTestServices(services =>

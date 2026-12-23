@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Upstreams;
 using EnergyPortal.Tests.Unit.Upstreams;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -107,7 +108,7 @@ public sealed class CustomersEndpointTests
     }
 
     private static WebApplicationFactory<Program> Portal(StubHandler billing) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:BillingEngine", "http://billing.test/");
             host.ConfigureTestServices(services =>

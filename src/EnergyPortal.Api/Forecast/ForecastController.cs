@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Consumption;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,6 +7,7 @@ namespace EnergyPortal.Api.Forecast;
 /// <summary>Daily consumption forecast of a market location (Marktlokation, MaLo).</summary>
 [ApiController]
 [Route("bff/market-locations/{maLoId}/forecast")]
+[OwnDataOnly(OwnedResource.MarketLocation, "maLoId")]
 public sealed class ForecastController(ForecastService forecasts) : ControllerBase
 {
     public const int MaxDays = 31;

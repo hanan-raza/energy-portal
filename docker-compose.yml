@@ -29,7 +29,16 @@ services:
       Services__BillingEngine: "http://billing-engine:8080/"
       # The tariff advisor answers 503 until this names a dynamic tariff in the billing database.
       TariffAdvisor__DynamicTariffId: "${DYNAMIC_TARIFF_ID:-}"
+      # The browser reaches Keycloak at localhost:8180 (the token issuer); the BFF fetches keys and exchanges codes
+      # over the compose network. Keycloak answers back-channel calls with back-channel URLs (see keycloak below).
+      Authentication__MetadataAddress: "http://keycloak:8080/realms/energy-portal/.well-known/openid-configuration"
+      # The secret of the realm file in ./keycloak; a real deployment takes it from a secret store, and over HTTPS.
+      Authentication__ClientSecret: "energy-portal-dev-secret"
+      Authentication__RequireHttpsMetadata: "false"
+    volumes:
+      - portal_keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
+      - keycloak
       - meter-data-service
       - edifact-parser
       - billing-engine
@@ -115,6 +124,24 @@ services:
       retries: 15
       start_period: 20s
 
+  # Sign-in for the portal (OpenID Connect). Dev mode with the realm imported on start: users staff/staff,
+  # erika/erika and max/max; the admin console is at http://localhost:8180/admin (admin/admin).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Tokens and browser redirects use the address the browser knows; calls from other containers
+      # (http://keycloak:8080) get back-channel URLs on that address, so one realm serves both.
+      KC_HOSTNAME: "http://localhost:8180"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+
 volumes:
   postgres_data:
   sqlserver_data:
+  portal_keys:

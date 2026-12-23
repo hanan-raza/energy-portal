@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Upstreams;
 using EnergyPortal.Tests.Unit.Upstreams;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -185,7 +186,7 @@ public sealed class TariffAdviceEndpointTests
     private static WebApplicationFactory<Program> Portal(StubHandler billing) => Portal(billing, DynamicTariffId);
 
     private static WebApplicationFactory<Program> Portal(StubHandler billing, Guid? dynamicTariffId) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:MeterData", "http://meter-data.test/");
             host.UseSetting("Services:EdifactParser", "http://edifact.test/");

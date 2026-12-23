@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Upstreams;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -8,6 +9,7 @@ namespace EnergyPortal.Api.Tariffs;
 /// <summary>Tariff advisor (Tarifberater): would the dynamic tariff have been cheaper for this customer?</summary>
 [ApiController]
 [Route("bff/customers/{id:guid}/tariff-advice")]
+[OwnDataOnly(OwnedResource.Customer, "id")]
 public sealed class TariffAdviceController(BillingEngineClient billing, IOptions<TariffAdvisorOptions> options) : ControllerBase
 {
     /// <summary>The comparison covers a year at most: the page asks for a month or a year so far.</summary>

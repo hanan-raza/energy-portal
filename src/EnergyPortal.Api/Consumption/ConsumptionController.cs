@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Upstreams;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -7,6 +8,7 @@ namespace EnergyPortal.Api.Consumption;
 /// <summary>Energy of a market location (Marktlokation, MaLo) for the consumption charts, from meter-data-service.</summary>
 [ApiController]
 [Route("bff/market-locations/{maLoId}/consumption")]
+[OwnDataOnly(OwnedResource.MarketLocation, "maLoId")]
 public sealed class ConsumptionController(MeterDataClient meterData) : ControllerBase
 {
     /// <summary>Longest period one chart asks for: the monthly view shows one year, a leap year included.</summary>

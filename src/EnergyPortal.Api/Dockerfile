@@ -19,6 +19,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libomp5-18 \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s libomp.so.5 /usr/lib/x86_64-linux-gnu/libiomp5.so
+# The keys that encrypt the session cookie; compose mounts a volume here so a rebuild does not sign everyone out.
+# Created now so the volume starts out owned by the app user, not root.
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R $APP_UID /home/app/.aspnet
 WORKDIR /app
 COPY --from=build /app ./
 ENV ASPNETCORE_HTTP_PORTS=8080

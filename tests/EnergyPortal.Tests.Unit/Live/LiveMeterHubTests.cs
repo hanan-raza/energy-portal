@@ -1,3 +1,4 @@
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Live;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
@@ -64,7 +65,7 @@ public sealed class LiveMeterHubTests
     }
 
     private static WebApplicationFactory<Program> Portal(string interval) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:MeterData", "http://meter-data.test/");
             host.UseSetting("Services:EdifactParser", "http://edifact.test/");

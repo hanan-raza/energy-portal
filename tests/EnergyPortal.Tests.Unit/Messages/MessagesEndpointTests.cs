@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using EnergyPortal.Tests.Unit.Auth;
 using EnergyPortal.Api.Upstreams;
 using EnergyPortal.Tests.Unit.Upstreams;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -231,7 +232,7 @@ public sealed class MessagesEndpointTests
         new(status) { Content = JsonContent.Create(new { title, detail, status = (int)status }, mediaType: new MediaTypeHeaderValue("application/problem+json")) };
 
     private static WebApplicationFactory<Program> Portal(StubHandler parser) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        new SignedInPortal().WithWebHostBuilder(host =>
         {
             host.UseSetting("Services:EdifactParser", "http://parser.test/");
             host.ConfigureTestServices(services =>

@@ -1,3 +1,4 @@
+using EnergyPortal.Api.Auth;
 using EnergyPortal.Api.Upstreams;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -7,6 +8,7 @@ namespace EnergyPortal.Api.Consumption;
 /// <summary>The 15-minute load profile (Lastgang) of a market location for the heat-map, from meter-data-service.</summary>
 [ApiController]
 [Route("bff/market-locations/{maLoId}/load-profile")]
+[OwnDataOnly(OwnedResource.MarketLocation, "maLoId")]
 public sealed class LoadProfileController(MeterDataClient meterData) : ControllerBase
 {
     /// <summary>Longest period: one month of quarter hours, which is also meter-data-service's limit at this granularity.</summary>
