@@ -11,10 +11,11 @@ const navigation = [
 export default function Layout() {
   return (
     <div className="min-h-screen">
-      {/* First stop for Tab: skips the navigation, which is the same on every page. */}
+      {/* First stop for Tab: skips the navigation, which is the same on every page. Moved off screen rather than
+          sr-only, because Tailwind's not-sr-only resets the padding and the link would sit on the logo unboxed. */}
       <a
         href="#main"
-        className="sr-only rounded-md bg-white px-3 py-2 text-sm font-medium text-teal-800 shadow focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10"
+        className="absolute left-4 top-4 z-10 -translate-y-24 rounded-md bg-white px-3 py-2 text-sm font-medium text-teal-800 shadow-md focus:translate-y-0"
       >
         Skip to main content
       </a>
