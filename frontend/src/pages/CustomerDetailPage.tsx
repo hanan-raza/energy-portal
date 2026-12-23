@@ -1,5 +1,7 @@
+import { useContext } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, LoadingState } from '../components/QueryStates.tsx'
+import { UserContext } from '../features/auth/user.ts'
 import { useCustomerContracts, type ContractRow } from '../features/customers/api.ts'
 import { ApiError } from '../lib/api.ts'
 import { formatDay } from '../lib/format.ts'
@@ -8,19 +10,27 @@ import { TableScroll } from '../components/TableScroll.tsx'
 export default function CustomerDetailPage() {
   const { id = '' } = useParams()
   const { data, error, isPending, refetch } = useCustomerContracts(id)
+  // A customer has no customer list to go back to; this page is their home.
+  const isCustomer = useContext(UserContext)?.role === 'customer'
 
   return (
     <section className="space-y-6">
-      <Link to="/customers" className="text-sm font-medium text-teal-700 hover:underline">
-        <span aria-hidden="true">←</span> All customers
-      </Link>
+      {!isCustomer && (
+        <Link to="/customers" className="text-sm font-medium text-teal-700 hover:underline">
+          <span aria-hidden="true">←</span> All customers
+        </Link>
+      )}
 
       {isPending ? (
         <LoadingState label="Loading contracts…" />
       ) : error instanceof ApiError && error.status === 404 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-6">
-          <h1 className="text-xl font-semibold">Customer not found</h1>
-          <p className="mt-1 text-slate-600">The billing engine has no customer with this key.</p>
+          <h1 className="text-xl font-semibold">{isCustomer ? 'No contracts yet' : 'Customer not found'}</h1>
+          <p className="mt-1 text-slate-600">
+            {isCustomer
+              ? 'There is no supply contract under your account yet. Please contact customer service.'
+              : 'The billing engine has no customer with this key.'}
+          </p>
         </div>
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
