@@ -97,7 +97,9 @@ describe('LoadProfilePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('meter-data-service is not reachable.')
   })
 
-  it('has no accessibility violations axe can find', async () => {
+  // A month is about 750 heat-map cells, and axe checks each one; with the other test files running in
+  // parallel that takes longer than the default 5 s.
+  it('has no accessibility violations axe can find', { timeout: 30_000 }, async () => {
     stubFetch({ [apiPath]: { body: october } })
     const { container } = renderPage(<LoadProfilePage />, page())
     await screen.findByRole('table', { name: /Load profile, October 2026/ })
