@@ -61,7 +61,8 @@ This portal connects the three backend services into a unified React frontend, a
 - Consumption forecast with ML.NET SSA time series + confidence band
 - CO₂ estimate per month using a synthetic grid emission factor
 - Tariff advisor: fixed vs. dynamic tariff comparison via `energy-billing-engine`
-- One `docker compose up` starts the full system (all services + databases + frontend)
+- Sign-in with Keycloak (OpenID Connect): staff see every customer and the EDIFACT inbox, a customer sees only their own contracts, invoices and consumption
+- One `docker compose up` starts the full system (all services + databases + Keycloak + frontend)
 
 ---
 
@@ -86,6 +87,7 @@ Taken from the full Docker Compose stack, at 1280 px. The meter values and spot 
 - **A live stream that survives a reconnect.** Every SignalR reading carries a gap-free sequence number. After a dropped connection the page asks the hub for the last day and fills the gap, so the chart has no hole and no duplicates.
 - **A forecast with a measured training window.** ML.NET SSA trains on the last 13 weeks of complete days. That window was chosen by a backtest, not by taste ([ADR 001](docs/adr/001-forecast-training-window.md)), and the 95 % band is drawn so the uncertainty is visible.
 - **A tariff advisor priced by the billing engine.** Fixed and dynamic totals come from the same pricing code that writes the invoices, over the customer's measured 15-minute values. The advisor only states the result and calls a difference under 3 % small instead of urging a switch.
+- **Sign-in without a token in the browser.** The BFF runs the OpenID Connect code flow with Keycloak and gives the browser only an `HttpOnly` session cookie, so no script on the page can steal a token. The BFF, not the UI, decides what a customer may read: another customer's key, market location or invoice answers the same 404 as one that does not exist ([ADR 002](docs/adr/002-sign-in-through-the-bff.md)).
 - **Accessibility checked in every page test.** axe runs in the component tests of every page; the heat-map, tables and calculation tree work from the keyboard.
 
 ---
@@ -97,7 +99,11 @@ graph TD
     A["Browser: React + TypeScript"] -->|"/, /assets"| N[nginx]
     N -->|"/bff, /health"| B
     N -->|"/hubs (WebSocket)"| C
+    A -->|sign-in page| K[Keycloak]
     subgraph BFF [EnergyPortal.Api]
+        X[Session cookie + role and own-data checks]
+        X --> B
+        X --> C
         B[Controllers + typed HttpClients]
         C[SignalR live meter hub]
         D[ML.NET SSA forecast]
@@ -110,9 +116,12 @@ graph TD
     G -->|15-minute values| E
     E --> P[(PostgreSQL)]
     G --> S[(SQL Server)]
+    X -->|code + PKCE, token exchange| K
 ```
 
 The browser only knows one origin. In Docker, nginx serves the built frontend and forwards `/bff`, `/health` and the SignalR WebSocket to the BFF; in development Vite's proxy does the same. The BFF owns no data: it composes the three services' APIs into one view per page, and the forecast trains on meter values the BFF reads from meter-data-service. The billing engine reads 15-minute values from meter-data-service for interval billing and the tariff comparison, and the parser pushes imported MSCONS values there.
+
+Every request passes the sign-in check first. `GET /bff/auth/login` sends the browser to Keycloak's sign-in page; Keycloak sends it back to `/bff/auth/callback` with a code, which the BFF exchanges for tokens over the Docker network. The BFF keeps the user's name, role and customer key in an encrypted `HttpOnly` cookie and drops the access token. API calls without that cookie get 401 (never a redirect), and the React app shows its sign-in page.
 
 ---
 
@@ -134,6 +143,17 @@ The first build takes a few minutes. Then:
 | http://localhost:5001 | edifact-energy-parser |
 | http://localhost:5002 | energy-billing-engine |
 | http://localhost:5003 | The BFF directly |
+| http://localhost:8180 | Keycloak (admin console: `admin` / `admin`) |
+
+Sign in at http://localhost:3000 with one of the demo users from `keycloak/energy-portal-realm.json`:
+
+| User / password | Role | Sees |
+|-----------------|------|------|
+| `staff` / `staff` | staff | Overview, every customer, the EDIFACT inbox, the live meter |
+| `erika` / `erika` | customer | Her own account, invoices, consumption, CO₂ and tariff advice (linked by the `customer_id` attribute; create the billing customer with that key to see data) |
+| `max` / `max` | customer | Nothing yet: his `customer_id` has no billing customer, so the page says there is no contract |
+
+To link another login to a customer, set its `customer_id` attribute to the billing engine's customer key in the Keycloak admin console (realm `energy-portal`, Users).
 
 The databases have no host ports, so the stack runs next to each repo's own dev database containers. meter-data-service and the billing engine create their schema on start-up (`Database__MigrateOnStartup`), and meter-data-service creates the three sample market locations. The rest starts empty:
 
@@ -153,6 +173,17 @@ curl http://localhost:5267/health
 ```
 
 The service URLs are in `appsettings.json` under `Services` and point to each service's local `dotnet run` port. In Docker they are overridden by environment variables (`Services__MeterData`, `Services__EdifactParser`, `Services__BillingEngine`). A missing URL stops the start-up.
+
+Sign-in needs Keycloak: `docker compose up keycloak` starts it on port 8180 with the demo realm. `appsettings.json` points `Authentication:Authority` there, and `appsettings.Development.json` holds the demo client secret; outside Development a missing `Authentication__ClientSecret` stops the start-up. With `npm run dev` the portal is at http://localhost:5173, whose callback Keycloak also accepts.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| `GET` | `/bff/auth/login?returnUrl=/path` | Redirects to Keycloak's sign-in page; afterwards back to the path (only paths inside the portal) |
+| `GET` | `/bff/auth/callback` | Keycloak's way back with the code; sets the session cookie |
+| `POST` | `/bff/auth/logout` | Ends the session in the BFF and in Keycloak, then back to `/` |
+| `GET` | `/bff/auth/me` | Name, role (`staff` or `customer`) and customer key of the signed-in user; 401 without a session |
+
+Every other `/bff` endpoint and the live meter hub need a session (401 without one). `/bff/customers` and the message endpoints are for staff only (403 for a customer); the customer, invoice and market-location endpoints answer a customer only for their own data and 404 for anything else. `/health` and `/openapi` are open.
 
 `/health` lists every backend service with its status and what it answered:
 
@@ -246,6 +277,9 @@ npm run build        # production bundle in dist/
 ```
 
 Backend tests (no services or Docker needed):
+
+- **Sign-in (real cookie and OpenID Connect set-up, provider metadata given in the test):** an API call without a session is 401 problem JSON, not a redirect. Login redirects to the provider's authorize endpoint with the client ID, the code flow, PKCE (S256), no `form_post`, the callback under `/bff/`, and `SameSite=Lax` correlation cookies. Logout goes to the provider's end-session endpoint and back through `/bff/auth/signed-out`. Only paths inside the portal are accepted as the way back (`//evil.example`, `/\evil.example` and absolute URLs become `/`). A missing client secret stops the start-up.
+- **Roles and own data (test sign-in scheme, a header picks the user):** no session is 401 on data, the inbox and `me`; a user without a role 403. A customer gets 403 on the customer list and the inbox without a service call, 200 on their own contracts, invoices, invoice PDF and market locations, and the same 404 as an unknown key for another customer's contracts, invoices, tariff advice, market locations and invoices, again without asking the service. A customer login without a customer key sees nothing. Staff see everything. `me` returns name, role and customer key; `/health` needs no sign-in.
 - **Health check per service:** any answer below 500 (including 404 on the root path) is healthy. 500/503 and "connection refused" give the failure status, with the reason in the description. The ping goes to the service's configured base address.
 - **`/health` through the real API (`WebApplicationFactory`, the three services replaced by stub HTTP handlers):**
   - All up gives `Healthy` with one entry per service.
@@ -326,6 +360,7 @@ Frontend tests (`fetch` stubbed, real router and React Query):
 - **Consumption forecast on the page:** the card names the forecast days, the expected total and the training days (with interpolated days); the daily chart gets a legend and the table a "Forecast" column with each day's range. When another month is shown, "Show December 2026" jumps to it. A 422 is a sentence ("No forecast: …"), not an alert, and the chart stays. The monthly view asks for no forecast.
 - **CO₂ page:** the annual estimate in kg (and tonnes from one tonne on), the energy and average factor behind it, and a note when the year is incomplete. All 12 months are in the table with energy, factor and CO₂ ("No values" for empty months, the share for partial ones, hollow bars in the chart). The synthetic-factor note is on screen even for an empty year. A feed-in location is "CO₂ avoided". Paging by year asks for the right dates, and the tabs keep the month. 404 and 502 states.
 - **Tariff advisor page:** the sentence for each verdict ("would have saved you €14.23", "protected you from €6.45 extra cost", "would have cost the same"), with the percentage, and no switch advised for a difference under 3 %. Both totals side by side with a text "Cheaper" badge (not colour alone) on the cheaper one, the table per contract, and the synthetic-prices note. It opens on the last complete German month; "Year" compares the current year only up to the end of that month; paging and switching ask for the right dates. A 422 shows the billing engine's reason as a sentence, not an alert; 503, 404 and 502 each get their own message.
+- **Sign-in:** a 401 from `/bff/auth/me` shows the sign-in page, whose button leads to the BFF's login with the current path and query as the way back; a signed-in user gets the portal; a 502 shows the error instead of a sign-in that would fail too. A customer who opens a staff page lands on their own account. The header names the user and role and signs out with a form POST. Staff get Overview, Customers, Messages and Live meter; a customer gets My account, Invoices and Tariff advisor (all on their own key) and Live meter. Any later 401 (expired session) returns to the sign-in page.
 - **Accessibility:** axe-core runs on every page with realistic data (customers, contracts, invoices, invoice with its tree, messages, message detail, consumption, load profile, CO₂, tariff advisor, layout) and must find nothing; it found unnamed hour headers in the heat-map, now fixed. The skip link is the first Tab stop and moves focus to `main`. Wide tables are focusable regions. The invoice tree moves with ↑/↓/Home/End, opens and enters with →, closes and goes up with ←, and skips the inputs of closed steps. The loading skeleton announces its label and hides its blocks from screen readers.
 - **Consumption page:**
   - The month's total, completeness and a data table with every day of the month. A day without values is listed as "No values", not dropped.
@@ -349,6 +384,7 @@ CI runs the backend build and tests, and a separate frontend job (`npm ci`, type
 See `docs/adr/` for Architecture Decision Records:
 
 - [ADR 001](docs/adr/001-forecast-training-window.md): train the consumption forecast on the last 13 weeks, chosen by a backtest (a whole year flattened the weekly rhythm).
+- [ADR 002](docs/adr/002-sign-in-through-the-bff.md): sign in through the BFF with Keycloak; tokens stay on the server, the browser holds only an `HttpOnly` cookie, and the BFF limits customers to their own data.
 
 ---
 
@@ -359,10 +395,12 @@ See `docs/adr/` for Architecture Decision Records:
 - A dedicated `/health` endpoint in each backend service, so the portal checks readiness (database reachable) instead of "the process answers HTTP"
 - A full WCAG 2.1 AA audit with a screen reader and contrast checks in the browser (automated axe checks run in the tests already)
 - Dark mode
+- HTTPS in the compose stack, Keycloak on a real database, and secrets outside the compose file (see ADR 002)
+- Self-service registration that links a new login to a billing customer
 - Export consumption data as CSV
 
 ---
 
 ## Kurzfassung auf Deutsch
 
-Das Energy Portal verbindet alle drei Backend-Services zu einer einheitlichen React-Oberfläche. Kunden und Verträge, Lastgangvisualisierungen, Rechnungen mit vollständigem Berechnungsbaum und ein EDIFACT-Posteingang sind auf dedizierten Seiten verfügbar. Ein SignalR-Hub liefert simulierte Echtzeit-Zählerdaten direkt in den Browser. Eine ML.NET-SSA-Zeitreihenprognose zeigt den voraussichtlichen Verbrauch der nächsten Tage mit Konfidenzband. Ein CO₂-Schätzer berechnet monatliche Emissionen auf Basis synthetischer Netzemissionsfaktoren. Der Tarifberater vergleicht Fest- und Dynamiktarif und zeigt das Einsparpotenzial je Kunde. Mit einem einzigen `docker compose up` starten alle Services, Datenbanken und das Frontend.
+Das Energy Portal verbindet alle drei Backend-Services zu einer einheitlichen React-Oberfläche. Kunden und Verträge, Lastgangvisualisierungen, Rechnungen mit vollständigem Berechnungsbaum und ein EDIFACT-Posteingang sind auf dedizierten Seiten verfügbar. Ein SignalR-Hub liefert simulierte Echtzeit-Zählerdaten direkt in den Browser. Eine ML.NET-SSA-Zeitreihenprognose zeigt den voraussichtlichen Verbrauch der nächsten Tage mit Konfidenzband. Ein CO₂-Schätzer berechnet monatliche Emissionen auf Basis synthetischer Netzemissionsfaktoren. Der Tarifberater vergleicht Fest- und Dynamiktarif und zeigt das Einsparpotenzial je Kunde. Die Anmeldung läuft über Keycloak (OpenID Connect): Das BFF hält die Tokens serverseitig, der Browser bekommt nur ein HttpOnly-Cookie, und Kunden sehen ausschließlich ihre eigenen Verträge, Rechnungen und Verbräuche, während Mitarbeitende alle Kunden und den EDIFACT-Posteingang sehen. Mit einem einzigen `docker compose up` starten alle Services, Datenbanken, Keycloak und das Frontend.

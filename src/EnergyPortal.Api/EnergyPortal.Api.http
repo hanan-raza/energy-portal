@@ -1,54 +1,78 @@
 @portal = http://localhost:5267
 
+# Every /bff call needs a session. Sign in once in a browser at http://localhost:5173 (Vite) or
+# http://localhost:3000 (compose) with staff / staff, then copy the energy-portal.session cookies
+# (one or more chunks, energy-portal.sessionC1, C2, ...) into @session.
+@session = energy-portal.session=chunks-2; energy-portal.sessionC1=...; energy-portal.sessionC2=...
+
+### Who is signed in (401 without a session)
+GET {{portal}}/bff/auth/me
+Cookie: {{session}}
+
+### Start the sign-in: 302 to Keycloak with code flow and PKCE
+GET {{portal}}/bff/auth/login?returnUrl=/customers
+
 ### Status of the portal and of each backend service (200 with "Degraded" when one is down)
 GET {{portal}}/health
 Accept: application/json
 
 ### SignalR negotiation for the live meter hub
 POST {{portal}}/hubs/live-meter/negotiate?negotiateVersion=1
+Cookie: {{session}}
 
 ### Daily consumption of a market location for one month (from meter-data-service)
 GET {{portal}}/bff/market-locations/51238696781/consumption?granularity=daily&from=2026-03-01&to=2026-03-31
+Cookie: {{session}}
 Accept: application/json
 
 ### Monthly totals for a year
 GET {{portal}}/bff/market-locations/51238696781/consumption?granularity=monthly&from=2026-01-01&to=2026-12-31
+Cookie: {{session}}
 Accept: application/json
 
 ### 400: wrong MaLo-ID check digit (meter-data-service is not called)
 GET {{portal}}/bff/market-locations/51238696782/consumption?granularity=daily&from=2026-03-01&to=2026-03-31
+Cookie: {{session}}
 Accept: application/json
 
 ### Load profile: every 15-minute value of a month, on German day and clock time (heat-map)
 GET {{portal}}/bff/market-locations/51238696781/load-profile?from=2026-10-01&to=2026-10-31
+Cookie: {{session}}
 Accept: application/json
 
 ### A customer's invoices and credit notes (replace the key with one from /bff/customers)
 GET {{portal}}/bff/customers/00000000-0000-0000-0000-000000000000/invoices
+Cookie: {{session}}
 Accept: application/json
 
 ### Tariff advisor: fixed tariffs against the configured dynamic tariff (TariffAdvisor:DynamicTariffId)
 GET {{portal}}/bff/customers/00000000-0000-0000-0000-000000000000/tariff-advice?periodStart=2026-11-01&periodEnd=2026-11-30
+Cookie: {{session}}
 Accept: application/json
 
 ### "Explain my bill": the calculation tree of an invoice
 GET {{portal}}/bff/invoices/00000000-0000-0000-0000-000000000000/explain
+Cookie: {{session}}
 Accept: application/json
 
 ### The invoice as a PDF download
 GET {{portal}}/bff/invoices/00000000-0000-0000-0000-000000000000/pdf
+Cookie: {{session}}
 
 ### Upload an EDIFACT file to the inbox (201; "state" is Processed or Rejected)
 # @name upload
 POST {{portal}}/bff/messages
+Cookie: {{session}}
 Content-Type: text/plain
 
 < ../../../edifact-energy-parser/docs/samples/mscons_example.edi
 
 ### The message inbox, newest first
 GET {{portal}}/bff/messages?take=20
+Cookie: {{session}}
 Accept: application/json
 
 ### One message: state, history, raw text and segment-by-segment explanation
 GET {{portal}}/bff/messages/{{upload.response.body.$.id}}
+Cookie: {{session}}
 Accept: application/json
