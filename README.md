@@ -4,7 +4,7 @@
 
 ![CI](https://github.com/hanan-raza/energy-portal/actions/workflows/ci.yml/badge.svg)
 
-> **Status: in development.** Built so far:
+> **Status: complete** (the fourth of four portfolio projects). What it does:
 > - **Frontend scaffold:** React 19, TypeScript, Vite, React Router, React Query, Recharts and Tailwind CSS, with an app shell and an overview page.
 > - **Backend-for-frontend:** typed clients for the three services, a `/health` endpoint that checks each of them, and the SignalR hub.
 > - **Customers:** a customer table and a page per customer with its contracts, read from energy-billing-engine through the BFF (`/bff/customers`, `/bff/customers/{id}/contracts`).
@@ -17,7 +17,7 @@
 > - **CO₂ estimate:** monthly kg CO₂ per market location from meter data × a **synthetic**, configurable grid emission factor per month, as a bar chart with the annual total in a summary card and a note on every view that the factors are not official data. For a PV feed-in location the figure is CO₂ avoided (`/bff/market-locations/{malo}/co2`).
 > - **Tariff advisor:** per customer and month (or year so far), the fixed-tariff total next to what the dynamic tariff would have cost, both priced by energy-billing-engine from the measured 15-minute values, with the verdict in one sentence ("Dynamic tariff would have saved you €14.23 this period" or "Fixed tariff protected you from €6.45 extra cost this period") and a table per contract (`/bff/customers/{id}/tariff-advice`).
 >
-> The full Docker Compose stack follows. The sections below describe the target.
+> - **One `docker compose up --build`:** the four services, PostgreSQL, SQL Server and the frontend (served by nginx), built from the four repositories' source. See [Quick Start](#quick-start).
 
 ---
 
@@ -28,7 +28,7 @@ This repo is one of four that together model a supplier's back office for the Ge
 | Repo | What it does |
 |------|--------------|
 | [meter-data-service](https://github.com/hanan-raza/meter-data-service) | Meter data management: 15-minute values, CSV import with validation, gap filling (Ersatzwertbildung), aggregation and ML.NET anomaly detection. ASP.NET Core, PostgreSQL. |
-| [edifact-energy-parser](https://github.com/hanan-raza/edifact-energy-parser) | Market communication: an F# + FParsec parser for MSCONS and UTILMD, composable validation, round-trip serialisation, a message workflow with APERAK, and MSCONS import into meter-data-service. |
+| [edifact-energy-parser](https://github.com/hanan-raza/edifact-energy-parser) | Market communication: an F# + FParsec parser for MSCONS and UTILMD, composable validation, round-trip serialisation, a message workflow, an APERAK-style response generator, and MSCONS import into meter-data-service. |
 | [energy-billing-engine](https://github.com/hanan-raza/energy-billing-engine) | Billing: contracts, tariffs, network fees, levies and VAT, pro-rata periods, "explain my bill" calculation trees, QuestPDF invoices, Storno and fixed vs dynamic tariff comparison. SQL Server and Oracle. |
 | [energy-portal](https://github.com/hanan-raza/energy-portal) (this repo) | The portal: React + TypeScript frontend and an ASP.NET Core backend-for-frontend over the three services, with a SignalR live meter, an ML.NET forecast, a CO₂ estimate and a tariff advisor. |
 
@@ -65,9 +65,28 @@ This portal connects the three backend services into a unified React frontend, a
 
 ---
 
+## Screenshots
+
+Taken from the full Docker Compose stack, at 1280 px. The meter values and spot prices are synthetic.
+
+| | |
+|---|---|
+| ![Customers](docs/screenshots/customers.png) Customers and their market locations | ![Tariff advisor](docs/screenshots/tariff-advisor.png) Tariff advisor: fixed against dynamic for a month |
+| ![Daily consumption with forecast](docs/screenshots/consumption-forecast.png) Daily consumption with the 7-day ML.NET SSA forecast | ![Load profile heat-map](docs/screenshots/load-profile-heatmap.png) Load profile heat-map, days × hours around the month's median |
+| ![Invoice with explain tree](docs/screenshots/invoice-explain.png) Invoice with the "explain my bill" calculation tree | ![CO₂ estimate](docs/screenshots/co2-estimate.png) Monthly CO₂ estimate from synthetic grid factors |
+| ![EDIFACT inbox](docs/screenshots/edifact-inbox.png) EDIFACT inbox with processed and rejected messages | ![EDIFACT message](docs/screenshots/edifact-message.png) An MSCONS message explained segment by segment |
+| ![Live meter](docs/screenshots/live-meter.png) Live meter over SignalR | |
+
+---
+
 ## Innovation
 
-_TODO: expand after implementation_
+- **One BFF over three services.** The browser talks to one origin. The BFF validates input itself (a typo is a 400, not a 502), calls the services in parallel where a page needs several, and turns a service failure into a 502 that names the service, so a page can tell "not found" from "the billing engine is down".
+- **German calendar days, decided once.** The services answer in `+01:00`/`+02:00` timestamps; the BFF turns them into German calendar days and local hours. The browser needs no time-zone rules, and the 23- and 25-hour days come out right in every chart and in the heat-map.
+- **A live stream that survives a reconnect.** Every SignalR reading carries a gap-free sequence number. After a dropped connection the page asks the hub for the last day and fills the gap, so the chart has no hole and no duplicates.
+- **A forecast with a measured training window.** ML.NET SSA trains on the last 13 weeks of complete days. That window was chosen by a backtest, not by taste ([ADR 001](docs/adr/001-forecast-training-window.md)), and the 95 % band is drawn so the uncertainty is visible.
+- **A tariff advisor priced by the billing engine.** Fixed and dynamic totals come from the same pricing code that writes the invoices, over the customer's measured 15-minute values. The advisor only states the result and calls a difference under 3 % small instead of urging a switch.
+- **Accessibility checked in every page test.** axe runs in the component tests of every page; the heat-map, tables and calculation tree work from the keyboard.
 
 ---
 
@@ -75,36 +94,56 @@ _TODO: expand after implementation_
 
 ```mermaid
 graph TD
-    subgraph Frontend
-        A[React + TypeScript Vite]
+    A["Browser: React + TypeScript"] -->|"/, /assets"| N[nginx]
+    N -->|"/bff, /health"| B
+    N -->|"/hubs (WebSocket)"| C
+    subgraph BFF [EnergyPortal.Api]
+        B[Controllers + typed HttpClients]
+        C[SignalR live meter hub]
+        D[ML.NET SSA forecast]
+        B --> D
     end
-    subgraph BFF
-        B[EnergyPortal.Api ASP.NET Core]
-        C[SignalR Hub]
-        D[ForecastService ML.NET]
-    end
-    subgraph Services
-        E[meter-data-service]
-        F[edifact-energy-parser]
-        G[energy-billing-engine]
-    end
-    A --> B
-    A --> C
-    B --> E
-    B --> F
-    B --> G
-    D --> B
+    B --> E[meter-data-service]
+    B --> F[edifact-energy-parser]
+    B --> G[energy-billing-engine]
+    F -->|MSCONS import| E
+    G -->|15-minute values| E
+    E --> P[(PostgreSQL)]
+    G --> S[(SQL Server)]
 ```
+
+The browser only knows one origin. In Docker, nginx serves the built frontend and forwards `/bff`, `/health` and the SignalR WebSocket to the BFF; in development Vite's proxy does the same. The BFF owns no data: it composes the three services' APIs into one view per page, and the forecast trains on meter values the BFF reads from meter-data-service. The billing engine reads 15-minute values from meter-data-service for interval billing and the tariff comparison, and the parser pushes imported MSCONS values there.
 
 ---
 
 ## Quick Start
 
+Run it from `energy-portal` with the four repositories cloned side by side (the compose file builds `../meter-data-service`, `../edifact-energy-parser` and `../energy-billing-engine` from source):
+
 ```bash
-docker compose up
+docker compose up --build
 ```
 
-Then open `http://localhost:3000`. The full stack in compose is planned; for now, run the parts on their own.
+The first build takes a few minutes. Then:
+
+| URL | What |
+|-----|------|
+| http://localhost:3000 | The portal (nginx: the built frontend, and `/bff`, `/health` and the SignalR WebSocket forwarded to the BFF) |
+| http://localhost:3000/health | Whether the BFF reaches the three services |
+| http://localhost:5000 | meter-data-service (import CSV files here) |
+| http://localhost:5001 | edifact-energy-parser |
+| http://localhost:5002 | energy-billing-engine |
+| http://localhost:5003 | The BFF directly |
+
+The databases have no host ports, so the stack runs next to each repo's own dev database containers. meter-data-service and the billing engine create their schema on start-up (`Database__MigrateOnStartup`), and meter-data-service creates the three sample market locations. The rest starts empty:
+
+- **Meter values:** upload an MSCONS file on the Messages page (for example `../edifact-energy-parser/docs/samples/mscons_example.edi`), which the parser forwards to meter-data-service, or import a CSV file at http://localhost:5000/api/import as in the meter-data-service README.
+- **Customers, contracts and tariffs:** the billing engine has no API to create them; they are rows in its SQL Server database.
+- **Tariff advisor:** set `DYNAMIC_TARIFF_ID` to the key of a dynamic tariff in the billing database (`DYNAMIC_TARIFF_ID=… docker compose up`). Without it the advisor page says that no dynamic tariff is configured.
+
+The ML.NET forecast needs Intel's OpenMP runtime on Linux; the BFF image installs LLVM's compatible `libomp` for it, so the image is x64 only.
+
+### Running the parts on their own
 
 Backend-for-frontend (http://localhost:5267):
 
@@ -315,6 +354,8 @@ See `docs/adr/` for Architecture Decision Records:
 
 ## Roadmap / Next Steps
 
+- A demo-data seed for the compose stack (a customer with a contract, a dynamic tariff and a year of meter values), so a fresh `docker compose up` shows filled pages
+- A database-backed message store in the parser, so the inbox survives a restart
 - A dedicated `/health` endpoint in each backend service, so the portal checks readiness (database reachable) instead of "the process answers HTTP"
 - A full WCAG 2.1 AA audit with a screen reader and contrast checks in the browser (automated axe checks run in the tests already)
 - Dark mode
