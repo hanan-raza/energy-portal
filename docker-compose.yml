@@ -1,34 +1,20 @@
+# The whole system from source: `docker compose up --build` here, then open http://localhost:3000.
+# The four repositories must sit side by side (../meter-data-service, ../edifact-energy-parser, ../energy-billing-engine).
+#
+# Databases are only reachable inside the compose network, so this stack runs next to the per-repo dev
+# containers (ports 5432 and 1433) without a clash. The services create their schema on start-up
+# (Database__MigrateOnStartup), so a fresh volume needs no `dotnet ef` step.
+
+name: energy-portal
+
 services:
-  meter-data-service:
-    image: meter-data-service:local
+  frontend:
+    build:
+      context: frontend
     ports:
-      - "5000:8080"
-    environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      ConnectionStrings__MeterData: "Host=postgres;Database=meter_data;Username=mds;Password=mds_dev"
+      - "3000:80"
     depends_on:
-      postgres:
-        condition: service_healthy
-
-  edifact-parser:
-    image: edifact-energy-parser:local
-    ports:
-      - "5001:8080"
-    environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      MeterDataService__BaseUrl: "http://meter-data-service:8080"
-
-  billing-engine:
-    image: energy-billing-engine:local
-    ports:
-      - "5002:8080"
-    environment:
-      ASPNETCORE_ENVIRONMENT: Production
-      BillingEngine__Database: sqlserver
-      ConnectionStrings__Billing: "Server=sqlserver;Database=billing;User Id=sa;Password=Billing_Dev_2026!;TrustServerCertificate=true"
-    depends_on:
-      sqlserver:
-        condition: service_healthy
+      - portal-api
 
   portal-api:
     build:
@@ -38,18 +24,66 @@ services:
       - "5003:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      Services__MeterData: "http://meter-data-service:8080"
-      Services__EdifactParser: "http://edifact-parser:8080"
-      Services__BillingEngine: "http://billing-engine:8080"
-
-  frontend:
-    build:
-      context: frontend
-      dockerfile: Dockerfile
-    ports:
-      - "3000:80"
+      Services__MeterData: "http://meter-data-service:8080/"
+      Services__EdifactParser: "http://edifact-parser:8080/"
+      Services__BillingEngine: "http://billing-engine:8080/"
+      # The tariff advisor answers 503 until this names a dynamic tariff in the billing database.
+      TariffAdvisor__DynamicTariffId: "${DYNAMIC_TARIFF_ID:-}"
     depends_on:
-      - portal-api
+      - meter-data-service
+      - edifact-parser
+      - billing-engine
+
+  meter-data-service:
+    build:
+      context: ../meter-data-service
+      dockerfile: src/MeterDataService.Api/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__MeterData: "Host=postgres;Database=meter_data;Username=mds;Password=mds_dev"
+      Database__MigrateOnStartup: "true"
+      # The three sample market locations, so the parser's sample MSCONS and the README imports have a target.
+      SeedSampleMasterData: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  edifact-parser:
+    build:
+      context: ../edifact-energy-parser
+      dockerfile: src/EdifactEnergyParser.Api/Dockerfile
+    ports:
+      - "5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      MeterDataService__BaseUrl: "http://meter-data-service:8080"
+      # Meter location (MeLo) of each sample MSCONS metering point → its market location in meter-data-service.
+      MeterDataService__MarketLocations__DE0001234567800000000000000000001: "51238696781"
+      MeterDataService__MarketLocations__DE0001234567800000000000000000002: "51238696799"
+    depends_on:
+      - meter-data-service
+
+  billing-engine:
+    build:
+      context: ../energy-billing-engine
+      dockerfile: src/EnergyBillingEngine.Api/Dockerfile
+    ports:
+      - "5002:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      BillingEngine__Database: SqlServer
+      ConnectionStrings__Billing: "Server=sqlserver;Database=EnergyBilling;User Id=sa;Password=Billing_Dev_2026!;TrustServerCertificate=True"
+      MeterDataService__BaseUrl: "http://meter-data-service:8080/"
+      Database__MigrateOnStartup: "true"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      meter-data-service:
+        condition: service_started
+    restart: on-failure
 
   postgres:
     image: postgres:17
@@ -61,23 +95,25 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mds -d meter_data"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
-      SA_PASSWORD: "Billing_Dev_2026!"
+      MSSQL_SA_PASSWORD: "Billing_Dev_2026!"
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
     volumes:
       - sqlserver_data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Billing_Dev_2026!' -Q 'SELECT 1'"]
-      interval: 15s
+      # The 2022 image ships sqlcmd in mssql-tools18, which encrypts by default; -C trusts the dev certificate.
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Billing_Dev_2026!' -C -Q 'SELECT 1'"]
+      interval: 10s
       timeout: 10s
-      retries: 10
+      retries: 15
+      start_period: 20s
 
 volumes:
   postgres_data:
